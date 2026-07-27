@@ -1,0 +1,27 @@
+/// Spotlight coach marks for Flutter onboarding tours.
+///
+/// Dim the screen, cut a hole around any widget, and explain it in a card:
+///
+/// ```dart
+/// await Overmark.showOnce(
+///   context,
+///   tourId: 'home_tour_v1',
+///   steps: <OvermarkStep>[
+///     OvermarkStep(
+///       anchorKey: searchKey,
+///       title: 'Find your next book',
+///       message: 'Search by title, author, or topic.',
+///     ),
+///   ],
+/// );
+/// ```
+library;
+
+export 'src/overmark.dart';
+export 'src/overmark_config.dart';
+export 'src/overmark_controller.dart' show OvermarkController;
+export 'src/overmark_outcome.dart';
+export 'src/overmark_step.dart';
+export 'src/overmark_storage.dart';
+export 'src/overmark_theme.dart';
+export 'src/widgets/overmark_card.dart';

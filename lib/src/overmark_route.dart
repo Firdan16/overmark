@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+
+import 'overmark_config.dart';
+import 'overmark_controller.dart';
+import 'overmark_outcome.dart';
+import 'overmark_step.dart';
+import 'overmark_theme.dart';
+import 'widgets/overmark_overlay.dart';
+
+/// The transparent route the tour runs in.
+///
+/// Running as a route rather than a bare overlay entry is what makes the
+/// system back gesture end the tour, and what lets `Overmark.show` return a
+/// future that completes with the [OvermarkOutcome].
+class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
+  /// Creates the route for a tour.
+  OvermarkRoute({
+    required this.steps,
+    required this.theme,
+    required this.labels,
+    required this.config,
+    this.tourController,
+    this.onStepChanged,
+    this.onSkip,
+    this.onFinish,
+    super.settings,
+  });
+
+  /// Steps to walk through.
+  final List<OvermarkStep> steps;
+
+  /// Unresolved visual configuration.
+  final OvermarkTheme theme;
+
+  /// Text for the default card's controls.
+  final OvermarkLabels labels;
+
+  /// Behavioural options for the tour.
+  final OvermarkConfig config;
+
+  /// Optional controller for driving the tour from outside.
+  ///
+  /// Named `tourController` because [TransitionRoute] already owns a
+  /// `controller` of its own.
+  final OvermarkController? tourController;
+
+  /// Called with the index of each step as it becomes visible.
+  final ValueChanged<int>? onStepChanged;
+
+  /// Called when the user ends the tour early.
+  final VoidCallback? onSkip;
+
+  /// Called when the user reaches the end of the tour.
+  final VoidCallback? onFinish;
+
+  // The overlay paints its own scrim, so the route's barrier stays invisible.
+  // It still absorbs pointers, which keeps the app untouchable during a tour.
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => false;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  Duration get transitionDuration => config.transitionDuration;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    return OvermarkOverlay(
+      steps: steps,
+      theme: theme,
+      labels: labels,
+      config: config,
+      controller: tourController,
+      onStepChanged: onStepChanged,
+      onSkip: onSkip,
+      onFinish: onFinish,
+      onClose: (OvermarkOutcome outcome) {
+        if (isActive) navigator?.pop(outcome);
+      },
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return FadeTransition(opacity: animation, child: child);
+  }
+}
