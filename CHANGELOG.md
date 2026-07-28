@@ -1,3 +1,11 @@
+## 0.1.2
+
+- Fixed demo GIFs on pub.dev by using absolute image URLs in the README.
+
+## 0.1.1
+
+- Polished the example app and added demo GIFs to the README.
+
 ## 0.1.0
 
 First release.

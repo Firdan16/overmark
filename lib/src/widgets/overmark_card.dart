@@ -42,7 +42,7 @@ class OvermarkCard extends StatelessWidget {
       container: true,
       liveRegion: true,
       child: Material(
-        color: const Color(0x00000000),
+        color: Colors.transparent,
         child: Container(
           padding: theme.cardPadding,
           decoration: BoxDecoration(

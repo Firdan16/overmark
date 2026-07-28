@@ -202,8 +202,7 @@ class OvermarkTheme {
 
     return copyWith(
       scrimColor: scrimColor ?? colors.scrim.withAlpha(158),
-      spotlightBorderColor:
-          spotlightBorderColor ?? const Color(0xFFFFFFFF).withAlpha(217),
+      spotlightBorderColor: spotlightBorderColor ?? Colors.white.withAlpha(217),
       cardColor: cardColor ?? colors.surface,
       cardShadows: cardShadows ??
           <BoxShadow>[

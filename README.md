@@ -6,6 +6,16 @@ around a widget, explain it in a card, move on to the next one.
 [![pub package](https://img.shields.io/pub/v/overmark.svg)](https://pub.dev/packages/overmark)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/basic_example.gif" alt="Default Overmark tour" width="280" />
+  &nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/custom_example.gif" alt="Custom-themed Overmark tour" width="280" />
+</p>
+
+<p align="center">
+  <sub>Default theme · Custom theme</sub>
+</p>
+
 - **No dependencies.** Just Flutter. Nothing is pulled into your app.
 - **Fits any theme.** Every colour and text style falls back to the ambient
   `ThemeData`, so the default look is neutral in light and dark alike.
@@ -20,7 +30,7 @@ around a widget, explain it in a card, move on to the next one.
 
 ```yaml
 dependencies:
-  overmark: ^0.1.0
+  overmark: ^0.1.2
 ```
 
 ## Quick start
@@ -219,7 +229,8 @@ the oldest supported Flutter and on the current stable.
 
 A runnable demo lives in [`example/`](example): a first-run tour, a replay with a
 completely different theme, a light/dark toggle, and a `shared_preferences`
-storage adapter.
+storage adapter. The GIFs above were recorded from that app — default look on
+the left, custom `OvermarkTheme` on the right.
 
 ```sh
 cd example
