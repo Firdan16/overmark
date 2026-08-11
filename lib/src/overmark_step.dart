@@ -5,9 +5,24 @@ enum OvermarkShape {
   /// A rounded rectangle following the anchor's bounds.
   rrect,
 
-  /// A circle large enough to contain the anchor's bounds.
+  /// A circle fitted inside the anchor's bounds (inscribed).
   circle,
 }
+
+/// How a step advances through the tour.
+enum OvermarkStepGate {
+  /// Advance via Next, barrier tap, or [OvermarkController.next].
+  none,
+
+  /// Wait until the host calls [OvermarkController.completeAction].
+  ///
+  /// The spotlight hole passes taps through to the real target widget. Wire
+  /// `completeAction` into that widget's `onPressed` / `onTap`.
+  action,
+}
+
+/// Called before a step is shown so the host can scroll a list or load data.
+typedef OvermarkStepPrepare = Future<void> Function(BuildContext context);
 
 /// The state of the running tour, handed to [OvermarkStep.cardBuilder] so a
 /// custom card can render progress and drive navigation.
@@ -19,9 +34,12 @@ class OvermarkStepDetails {
     required this.index,
     required this.stepCount,
     required this.anchorRect,
+    required this.gate,
+    required this.isAwaitingAction,
     required this.next,
     required this.previous,
     required this.skip,
+    required this.completeAction,
   });
 
   /// The step currently being displayed.
@@ -36,7 +54,15 @@ class OvermarkStepDetails {
   /// Bounds of the highlighted widget, including the spotlight padding.
   final Rect anchorRect;
 
+  /// Gate mode of the current step.
+  final OvermarkStepGate gate;
+
+  /// Whether the tour is waiting for [completeAction] on an action step.
+  final bool isAwaitingAction;
+
   /// Advances to the next step, or finishes the tour on the last step.
+  ///
+  /// No-op while [isAwaitingAction] is true — call [completeAction] instead.
   final VoidCallback next;
 
   /// Returns to the previous step. Does nothing on the first step.
@@ -44,6 +70,11 @@ class OvermarkStepDetails {
 
   /// Ends the tour immediately.
   final VoidCallback skip;
+
+  /// Completes the action gate and advances (or finishes on the last step).
+  ///
+  /// No-op when the current step is not awaiting an action.
+  final VoidCallback completeAction;
 
   /// Whether [step] is the last one in the tour.
   bool get isLast => index == stepCount - 1;
@@ -54,12 +85,48 @@ class OvermarkStepDetails {
 
 /// Builds a replacement for the default explanation card.
 typedef OvermarkCardBuilder = Widget Function(
-    BuildContext context, OvermarkStepDetails details);
+  BuildContext context,
+  OvermarkStepDetails details,
+);
+
+/// A secondary (dimmed) focus hole on a step, for multi-target storytelling.
+@immutable
+class OvermarkFocus {
+  /// Creates a secondary focus target.
+  const OvermarkFocus({
+    required this.anchorKey,
+    this.shape,
+    this.radius,
+    this.padding,
+  });
+
+  /// Key attached to the secondary widget.
+  final GlobalKey anchorKey;
+
+  /// Overrides the spotlight shape for this focus only.
+  final OvermarkShape? shape;
+
+  /// Overrides the corner radius for this focus only.
+  final double? radius;
+
+  /// Overrides padding for this focus only.
+  final EdgeInsets? padding;
+
+  /// Resolves bounds, or null when the anchor is not laid out.
+  Rect? resolveRect({RenderObject? ancestor}) {
+    final context = anchorKey.currentContext;
+    if (context == null) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    return box.localToGlobal(Offset.zero, ancestor: ancestor) & box.size;
+  }
+}
 
 /// One highlighted element of a tour.
 ///
 /// The widget to highlight is identified by [anchorKey], a [GlobalKey] attached
-/// to it. A step whose anchor is not mounted when the tour starts is skipped.
+/// to it. A step whose anchor never mounts within the readiness timeout is
+/// skipped.
 @immutable
 class OvermarkStep {
   /// Creates a tour step.
@@ -73,6 +140,10 @@ class OvermarkStep {
     this.radius,
     this.padding,
     this.cardBuilder,
+    this.gate = OvermarkStepGate.none,
+    this.prepare,
+    this.readinessTimeout,
+    this.secondaryFocus = const <OvermarkFocus>[],
   }) : assert(
           title != null || message != null || cardBuilder != null,
           'Provide a title, a message, or a cardBuilder.',
@@ -100,6 +171,18 @@ class OvermarkStep {
 
   /// Replaces the default card for this step only.
   final OvermarkCardBuilder? cardBuilder;
+
+  /// How this step advances. Defaults to [OvermarkStepGate.none].
+  final OvermarkStepGate gate;
+
+  /// Optional work before the step is shown (scroll a list, fetch data, …).
+  final OvermarkStepPrepare? prepare;
+
+  /// Overrides [OvermarkConfig.readinessTimeout] for this step only.
+  final Duration? readinessTimeout;
+
+  /// Additional dimmed holes for context (best-effort; missing anchors ignored).
+  final List<OvermarkFocus> secondaryFocus;
 
   /// Resolves the anchor's current bounds, or null when it is not laid out.
   ///

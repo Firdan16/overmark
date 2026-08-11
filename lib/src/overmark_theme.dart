@@ -8,12 +8,16 @@ class OvermarkLabels {
   /// Creates the label set used by the default card.
   const OvermarkLabels({
     this.next = 'Next',
+    this.previous = 'Back',
     this.skip = 'Skip',
     this.done = 'Got it',
   });
 
   /// Label of the advance button on every step but the last.
   final String next;
+
+  /// Label of the back button on every step but the first.
+  final String previous;
 
   /// Label of the button that ends the tour early.
   final String skip;
@@ -22,13 +26,34 @@ class OvermarkLabels {
   final String done;
 
   /// Returns a copy with the given fields replaced.
-  OvermarkLabels copyWith({String? next, String? skip, String? done}) {
+  OvermarkLabels copyWith({
+    String? next,
+    String? previous,
+    String? skip,
+    String? done,
+  }) {
     return OvermarkLabels(
       next: next ?? this.next,
+      previous: previous ?? this.previous,
       skip: skip ?? this.skip,
       done: done ?? this.done,
     );
   }
+}
+
+/// How the explanation card appears when the step changes (Pop-in).
+enum OvermarkCardMotion {
+  /// Instant swap (default — preserves prior feel).
+  none,
+
+  /// Opacity only.
+  fade,
+
+  /// Opacity + slight translate.
+  fadeSlide,
+
+  /// Opacity + scale from [OvermarkTheme.cardMotionScaleBegin] (never 0).
+  fadeScale,
 }
 
 /// Visual configuration for the spotlight and the default card.
@@ -45,6 +70,17 @@ class OvermarkTheme {
     this.spotlightBorderWidth = 2,
     this.spotlightRadius = 18,
     this.spotlightPadding = const EdgeInsets.all(8),
+    this.spotlightRimBlur = 0,
+    this.spotlightRimColor,
+    this.spotlightGlowBlur = 0,
+    this.spotlightGlowColor,
+    this.spotlightPulse = false,
+    this.spotlightPulseAmplitude = 0.03,
+    this.spotlightPulseDuration = const Duration(milliseconds: 1800),
+    this.secondaryHoleStrength = 0.4,
+    this.cardMotion = OvermarkCardMotion.none,
+    this.cardMotionOffset = const Offset(0, 8),
+    this.cardMotionScaleBegin = 0.96,
     this.cardColor,
     this.cardRadius = 20,
     this.cardPadding = const EdgeInsets.all(16),
@@ -65,6 +101,9 @@ class OvermarkTheme {
     this.indicatorSpacing = 4,
     this.indicatorColor,
     this.indicatorActiveColor,
+    this.showLeaderLine = true,
+    this.leaderLineColor,
+    this.leaderLineWidth = 1.5,
   });
 
   /// Colour of the dimmed area outside the spotlight.
@@ -86,6 +125,39 @@ class OvermarkTheme {
 
   /// How far the spotlight extends beyond the highlighted widget.
   final EdgeInsets spotlightPadding;
+
+  /// Soft rim blur around the cut-out edge. `0` keeps a hard cutout.
+  final double spotlightRimBlur;
+
+  /// Colour of the soft rim. Defaults from [spotlightBorderColor].
+  final Color? spotlightRimColor;
+
+  /// Outer glow blur. `0` disables glow.
+  final double spotlightGlowBlur;
+
+  /// Colour of the outer glow.
+  final Color? spotlightGlowColor;
+
+  /// Whether the hole gently breathes (pulse). Off by default.
+  final bool spotlightPulse;
+
+  /// Pulse scale amplitude (≤ ~0.03 recommended).
+  final double spotlightPulseAmplitude;
+
+  /// Period of one pulse cycle.
+  final Duration spotlightPulseDuration;
+
+  /// How open secondary holes are (`0` invisible, `1` full cutout).
+  final double secondaryHoleStrength;
+
+  /// Card appear motion when the step changes.
+  final OvermarkCardMotion cardMotion;
+
+  /// Slide distance for [OvermarkCardMotion.fadeSlide].
+  final Offset cardMotionOffset;
+
+  /// Starting scale for [OvermarkCardMotion.fadeScale] (never use 0).
+  final double cardMotionScaleBegin;
 
   /// Background colour of the default card. Defaults to [ColorScheme.surface].
   final Color? cardColor;
@@ -140,6 +212,15 @@ class OvermarkTheme {
   /// Colour of the progress dot for the current step.
   final Color? indicatorActiveColor;
 
+  /// Whether a leader line is drawn between the card and the spotlight.
+  final bool showLeaderLine;
+
+  /// Colour of the leader line. Defaults to [spotlightBorderColor].
+  final Color? leaderLineColor;
+
+  /// Thickness of the leader line.
+  final double leaderLineWidth;
+
   /// Returns a copy with the given fields replaced.
   OvermarkTheme copyWith({
     Color? scrimColor,
@@ -147,6 +228,17 @@ class OvermarkTheme {
     double? spotlightBorderWidth,
     double? spotlightRadius,
     EdgeInsets? spotlightPadding,
+    double? spotlightRimBlur,
+    Color? spotlightRimColor,
+    double? spotlightGlowBlur,
+    Color? spotlightGlowColor,
+    bool? spotlightPulse,
+    double? spotlightPulseAmplitude,
+    Duration? spotlightPulseDuration,
+    double? secondaryHoleStrength,
+    OvermarkCardMotion? cardMotion,
+    Offset? cardMotionOffset,
+    double? cardMotionScaleBegin,
     Color? cardColor,
     double? cardRadius,
     EdgeInsets? cardPadding,
@@ -164,6 +256,9 @@ class OvermarkTheme {
     double? indicatorSpacing,
     Color? indicatorColor,
     Color? indicatorActiveColor,
+    bool? showLeaderLine,
+    Color? leaderLineColor,
+    double? leaderLineWidth,
   }) {
     return OvermarkTheme(
       scrimColor: scrimColor ?? this.scrimColor,
@@ -171,6 +266,20 @@ class OvermarkTheme {
       spotlightBorderWidth: spotlightBorderWidth ?? this.spotlightBorderWidth,
       spotlightRadius: spotlightRadius ?? this.spotlightRadius,
       spotlightPadding: spotlightPadding ?? this.spotlightPadding,
+      spotlightRimBlur: spotlightRimBlur ?? this.spotlightRimBlur,
+      spotlightRimColor: spotlightRimColor ?? this.spotlightRimColor,
+      spotlightGlowBlur: spotlightGlowBlur ?? this.spotlightGlowBlur,
+      spotlightGlowColor: spotlightGlowColor ?? this.spotlightGlowColor,
+      spotlightPulse: spotlightPulse ?? this.spotlightPulse,
+      spotlightPulseAmplitude:
+          spotlightPulseAmplitude ?? this.spotlightPulseAmplitude,
+      spotlightPulseDuration:
+          spotlightPulseDuration ?? this.spotlightPulseDuration,
+      secondaryHoleStrength:
+          secondaryHoleStrength ?? this.secondaryHoleStrength,
+      cardMotion: cardMotion ?? this.cardMotion,
+      cardMotionOffset: cardMotionOffset ?? this.cardMotionOffset,
+      cardMotionScaleBegin: cardMotionScaleBegin ?? this.cardMotionScaleBegin,
       cardColor: cardColor ?? this.cardColor,
       cardRadius: cardRadius ?? this.cardRadius,
       cardPadding: cardPadding ?? this.cardPadding,
@@ -188,6 +297,9 @@ class OvermarkTheme {
       indicatorSpacing: indicatorSpacing ?? this.indicatorSpacing,
       indicatorColor: indicatorColor ?? this.indicatorColor,
       indicatorActiveColor: indicatorActiveColor ?? this.indicatorActiveColor,
+      showLeaderLine: showLeaderLine ?? this.showLeaderLine,
+      leaderLineColor: leaderLineColor ?? this.leaderLineColor,
+      leaderLineWidth: leaderLineWidth ?? this.leaderLineWidth,
     );
   }
 
@@ -199,10 +311,13 @@ class OvermarkTheme {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final text = theme.textTheme;
+    final border = spotlightBorderColor ?? Colors.white.withAlpha(217);
 
     return copyWith(
       scrimColor: scrimColor ?? colors.scrim.withAlpha(158),
-      spotlightBorderColor: spotlightBorderColor ?? Colors.white.withAlpha(217),
+      spotlightBorderColor: border,
+      spotlightRimColor: spotlightRimColor ?? border.withAlpha(90),
+      spotlightGlowColor: spotlightGlowColor ?? border.withAlpha(50),
       cardColor: cardColor ?? colors.surface,
       cardShadows: cardShadows ??
           <BoxShadow>[
@@ -243,6 +358,7 @@ class OvermarkTheme {
       buttonColor: buttonColor ?? colors.primary,
       indicatorColor: indicatorColor ?? colors.outlineVariant,
       indicatorActiveColor: indicatorActiveColor ?? colors.primary,
+      leaderLineColor: leaderLineColor ?? border,
     );
   }
 }

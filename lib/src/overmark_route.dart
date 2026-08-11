@@ -16,6 +16,7 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
   /// Creates the route for a tour.
   OvermarkRoute({
     required this.steps,
+    required this.initialIndex,
     required this.theme,
     required this.labels,
     required this.config,
@@ -23,11 +24,15 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
     this.onStepChanged,
     this.onSkip,
     this.onFinish,
+    this.onActionCompleted,
     super.settings,
   });
 
   /// Steps to walk through.
   final List<OvermarkStep> steps;
+
+  /// Index of the first ready step.
+  final int initialIndex;
 
   /// Unresolved visual configuration.
   final OvermarkTheme theme;
@@ -53,8 +58,12 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
   /// Called when the user reaches the end of the tour.
   final VoidCallback? onFinish;
 
-  // The overlay paints its own scrim, so the route's barrier stays invisible.
-  // It still absorbs pointers, which keeps the app untouchable during a tour.
+  /// Called the first time an action gate is completed.
+  final VoidCallback? onActionCompleted;
+
+  // The overlay paints its own scrim and owns hit testing (including the
+  // pass-through hole for action steps), so the route barrier must not absorb
+  // pointers — otherwise taps never reach widgets under the tour.
   @override
   Color? get barrierColor => null;
 
@@ -63,6 +72,11 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
 
   @override
   String? get barrierLabel => null;
+
+  @override
+  Widget buildModalBarrier() {
+    return const SizedBox.shrink();
+  }
 
   @override
   Duration get transitionDuration => config.transitionDuration;
@@ -75,6 +89,7 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
   ) {
     return OvermarkOverlay(
       steps: steps,
+      initialIndex: initialIndex,
       theme: theme,
       labels: labels,
       config: config,
@@ -82,6 +97,7 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
       onStepChanged: onStepChanged,
       onSkip: onSkip,
       onFinish: onFinish,
+      onActionCompleted: onActionCompleted,
       onClose: (OvermarkOutcome outcome) {
         if (isActive) navigator?.pop(outcome);
       },

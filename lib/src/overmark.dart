@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'overmark_config.dart';
 import 'overmark_controller.dart';
 import 'overmark_outcome.dart';
+import 'overmark_readiness.dart';
 import 'overmark_route.dart';
 import 'overmark_step.dart';
 import 'overmark_storage.dart';
@@ -20,9 +21,8 @@ abstract final class Overmark {
 
   /// Runs a tour over the widgets anchored by [steps].
   ///
-  /// Steps whose anchor is not currently laid out are dropped, and the tour is
-  /// not shown at all when that leaves nothing to highlight. Returns how the
-  /// tour ended.
+  /// Steps whose anchors are not yet mounted are waited on (see
+  /// [OvermarkConfig.readinessTimeout]). Returns how the tour ended.
   ///
   /// ```dart
   /// await Overmark.show(
@@ -46,15 +46,24 @@ abstract final class Overmark {
     ValueChanged<int>? onStepChanged,
     VoidCallback? onSkip,
     VoidCallback? onFinish,
+    VoidCallback? onActionCompleted,
     RouteSettings? routeSettings,
   }) async {
     if (_active) return OvermarkOutcome.notShown;
+    if (steps.isEmpty || !context.mounted) return OvermarkOutcome.notShown;
 
-    final visible = <OvermarkStep>[
-      for (final OvermarkStep step in steps)
-        if (step.resolveRect() != null) step,
-    ];
-    if (visible.isEmpty || !context.mounted) return OvermarkOutcome.notShown;
+    var cancelled = false;
+    final firstIndex = await findReadyStepIndex(
+      steps: steps,
+      config: config,
+      context: context,
+      isCancelled: () => cancelled || !context.mounted,
+      from: 0,
+      direction: 1,
+    );
+    if (firstIndex == null || !context.mounted) {
+      return OvermarkOutcome.notShown;
+    }
 
     _active = true;
     try {
@@ -63,7 +72,8 @@ abstract final class Overmark {
         rootNavigator: config.useRootNavigator,
       ).push<OvermarkOutcome>(
         OvermarkRoute(
-          steps: visible,
+          steps: steps,
+          initialIndex: firstIndex,
           theme: theme,
           labels: labels,
           config: config,
@@ -71,11 +81,13 @@ abstract final class Overmark {
           onStepChanged: onStepChanged,
           onSkip: onSkip,
           onFinish: onFinish,
+          onActionCompleted: onActionCompleted,
           settings: routeSettings,
         ),
       );
       return outcome ?? OvermarkOutcome.dismissed;
     } finally {
+      cancelled = true;
       _active = false;
     }
   }
@@ -86,13 +98,15 @@ abstract final class Overmark {
   /// [OvermarkStorage] backed by `shared_preferences` or similar to make it
   /// once per install.
   ///
-  /// The tour is marked as shown before it is displayed, so a crash midway
-  /// through never traps the user in a tour that replays on every launch.
+  /// [markPolicy] controls when the tour is recorded as shown. The default
+  /// [OvermarkMarkPolicy.onStart] marks after the first step is ready, just
+  /// before the route is pushed.
   static Future<OvermarkOutcome> showOnce(
     BuildContext context, {
     required String tourId,
     required List<OvermarkStep> steps,
     OvermarkStorage? storage,
+    OvermarkMarkPolicy markPolicy = OvermarkMarkPolicy.onStart,
     OvermarkTheme theme = const OvermarkTheme(),
     OvermarkLabels labels = const OvermarkLabels(),
     OvermarkConfig config = const OvermarkConfig(),
@@ -107,26 +121,79 @@ abstract final class Overmark {
       return OvermarkOutcome.notShown;
     }
     if (!context.mounted) return OvermarkOutcome.notShown;
+    if (steps.isEmpty) return OvermarkOutcome.notShown;
 
-    final hasVisibleAnchor = steps.any(
-      (OvermarkStep step) => step.resolveRect() != null,
-    );
-    if (!hasVisibleAnchor) return OvermarkOutcome.notShown;
-
-    await store.markShown(tourId);
-    if (!context.mounted) return OvermarkOutcome.notShown;
-
-    return show(
-      context,
+    var cancelled = false;
+    final firstIndex = await findReadyStepIndex(
       steps: steps,
-      theme: theme,
-      labels: labels,
       config: config,
-      controller: controller,
-      onStepChanged: onStepChanged,
-      onSkip: onSkip,
-      onFinish: onFinish,
-      routeSettings: routeSettings,
+      context: context,
+      isCancelled: () => cancelled || !context.mounted,
+      from: 0,
+      direction: 1,
     );
+    if (firstIndex == null || !context.mounted) {
+      return OvermarkOutcome.notShown;
+    }
+
+    var marked = false;
+    Future<void> mark() async {
+      if (marked) return;
+      marked = true;
+      await store.markShown(tourId);
+    }
+
+    if (markPolicy == OvermarkMarkPolicy.onStart) {
+      await mark();
+      if (!context.mounted) return OvermarkOutcome.notShown;
+    }
+
+    var actionMarked = false;
+    _active = true;
+    try {
+      final outcome = await Navigator.of(
+        context,
+        rootNavigator: config.useRootNavigator,
+      ).push<OvermarkOutcome>(
+        OvermarkRoute(
+          steps: steps,
+          initialIndex: firstIndex,
+          theme: theme,
+          labels: labels,
+          config: config,
+          tourController: controller,
+          onStepChanged: onStepChanged,
+          onSkip: onSkip,
+          onFinish: onFinish,
+          onActionCompleted: markPolicy == OvermarkMarkPolicy.onAction
+              ? () {
+                  if (!actionMarked) {
+                    actionMarked = true;
+                    store.markShown(tourId);
+                  }
+                }
+              : null,
+          settings: routeSettings,
+        ),
+      );
+      final resolved = outcome ?? OvermarkOutcome.dismissed;
+
+      if (markPolicy == OvermarkMarkPolicy.onComplete &&
+          resolved == OvermarkOutcome.completed) {
+        await mark();
+      } else if (markPolicy == OvermarkMarkPolicy.onAction) {
+        final hasActionStep = steps.any(
+          (OvermarkStep step) => step.gate == OvermarkStepGate.action,
+        );
+        if (!hasActionStep && resolved == OvermarkOutcome.completed) {
+          await mark();
+        }
+      }
+
+      return resolved;
+    } finally {
+      cancelled = true;
+      _active = false;
+    }
   }
 }

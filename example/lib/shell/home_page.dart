@@ -1,0 +1,196 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:overmark/overmark.dart';
+
+import '../demos/lazy_list_demo.dart';
+import '../home/focus_tab.dart';
+import '../home/preferences_tab.dart';
+import '../lab/home_tours.dart';
+import '../storage/prefs_overmark_storage.dart';
+import '../theme/still_motion.dart';
+import 'glass_nav_bar.dart';
+import 'still_atmosphere.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({required this.onToggleBrightness, super.key});
+
+  final VoidCallback onToggleBrightness;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
+  final PrefsOvermarkStorage _storage = PrefsOvermarkStorage();
+  final OvermarkController _tourController = OvermarkController();
+  final GlobalKey _searchKey = GlobalKey();
+  final GlobalKey _scheduleKey = GlobalKey();
+  final GlobalKey _startKey = GlobalKey();
+  final GlobalKey _logKey = GlobalKey();
+  final GlobalKey _youKey = GlobalKey();
+
+  late final HomeTourDemos _tours;
+  late final AnimationController _enter;
+  late final AnimationController _statusPulse;
+  late final AnimationController _sessionBreath;
+
+  int _tab = 0;
+  int _activeBlock = 1;
+  String _lastOutcome = '—';
+  bool _running = false;
+  bool _ctaPressed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tours = HomeTourDemos(
+      controller: _tourController,
+      storage: _storage,
+      searchKey: _searchKey,
+      scheduleKey: _scheduleKey,
+      startKey: _startKey,
+      logKey: _logKey,
+      youKey: _youKey,
+      onOutcome: _record,
+    );
+    _enter = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 720),
+    )..forward();
+    _statusPulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
+    _sessionBreath = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tours.showFirstRun(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    _statusPulse.dispose();
+    _sessionBreath.dispose();
+    super.dispose();
+  }
+
+  void _record(OvermarkOutcome outcome) {
+    if (!mounted) return;
+    setState(() => _lastOutcome = outcome.name);
+  }
+
+  void _toggleSession() {
+    setState(() => _running = !_running);
+    if (_running) {
+      _sessionBreath.repeat(reverse: true);
+    } else {
+      _sessionBreath
+        ..stop()
+        ..value = 0;
+    }
+    HapticFeedback.lightImpact();
+  }
+
+  void _selectBlock(int index) {
+    if (index == _activeBlock) return;
+    setState(() {
+      _activeBlock = index;
+      _running = false;
+    });
+    _sessionBreath
+      ..stop()
+      ..value = 0;
+    HapticFeedback.selectionClick();
+  }
+
+  Animation<double> _stagger(double start, double end) {
+    return CurvedAnimation(
+      parent: _enter,
+      curve: Interval(start, end, curve: easeOut),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final MediaQueryData mq = MediaQuery.of(context);
+    final bool reduceMotion = mq.disableAnimations;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        body: Stack(
+          children: <Widget>[
+            StillAtmosphere(
+              dark: dark,
+              running: _running,
+              reduceMotion: reduceMotion,
+              sessionBreath: _sessionBreath,
+              accent: colors.primary,
+            ),
+            IndexedStack(
+              index: _tab,
+              children: <Widget>[
+                FocusTab(
+                  dark: dark,
+                  reduceMotion: reduceMotion,
+                  enter: _enter,
+                  statusPulse: _statusPulse,
+                  stagger: _stagger,
+                  running: _running,
+                  ctaPressed: _ctaPressed,
+                  activeBlock: _activeBlock,
+                  lastOutcome: _lastOutcome,
+                  searchKey: _searchKey,
+                  scheduleKey: _scheduleKey,
+                  startKey: _startKey,
+                  onCtaTapDown: () => setState(() => _ctaPressed = true),
+                  onCtaTapUp: () {
+                    setState(() => _ctaPressed = false);
+                    _toggleSession();
+                    _tourController.completeAction();
+                  },
+                  onCtaTapCancel: () => setState(() => _ctaPressed = false),
+                  onSelectBlock: _selectBlock,
+                  onReplay: () => _tours.replayDefault(context),
+                  onAction: () => _tours.replayActionOnly(context),
+                  onNoLeader: () => _tours.replayNoLeader(context),
+                  onLockBack: () => _tours.replayLockBack(context),
+                  onMarkComplete: () => _tours.demoMarkComplete(context),
+                  onMarkAction: () => _tours.demoMarkAction(context),
+                  onCustom: () => _tours.replayCustom(context),
+                  onWhisper: () => _tours.demoWhisper(context),
+                ),
+                const LazyListDemoPage(embedded: true),
+                PreferencesTab(
+                  onToggleBrightness: widget.onToggleBrightness,
+                  storage: _storage,
+                ),
+              ],
+            ),
+          ],
+        ),
+        bottomNavigationBar: GlassNavBar(
+          selectedIndex: _tab,
+          dark: dark,
+          logKey: _logKey,
+          youKey: _youKey,
+          onDestinationSelected: (int index) {
+            setState(() => _tab = index);
+            HapticFeedback.selectionClick();
+          },
+        ),
+      ),
+    );
+  }
+}

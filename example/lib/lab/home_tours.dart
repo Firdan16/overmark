@@ -1,0 +1,333 @@
+import 'package:flutter/material.dart';
+import 'package:overmark/overmark.dart';
+
+import '../shell/glass_nav_bar.dart';
+import '../storage/prefs_overmark_storage.dart';
+
+/// All home-shell Overmark.show / showOnce runners.
+class HomeTourDemos {
+  HomeTourDemos({
+    required this.controller,
+    required this.storage,
+    required this.searchKey,
+    required this.scheduleKey,
+    required this.startKey,
+    required this.logKey,
+    required this.youKey,
+    required this.onOutcome,
+  });
+
+  static const String tourId = 'home_tour_v2';
+  static const String markCompleteId = 'mark_complete_v1';
+  static const String markActionId = 'mark_action_v1';
+
+  final OvermarkController controller;
+  final PrefsOvermarkStorage storage;
+  final GlobalKey searchKey;
+  final GlobalKey scheduleKey;
+  final GlobalKey startKey;
+  final GlobalKey logKey;
+  final GlobalKey youKey;
+  final ValueChanged<OvermarkOutcome> onOutcome;
+
+  List<OvermarkStep> get steps => <OvermarkStep>[
+        OvermarkStep(
+          anchorKey: searchKey,
+          title: 'Jump to anything',
+          message:
+              'Find a project, note, or past session without leaving focus.',
+        ),
+        OvermarkStep(
+          anchorKey: scheduleKey,
+          title: 'Your schedule',
+          message:
+              'Your day as a short timeline. Tap a block to load it into the timer.',
+        ),
+        OvermarkStep(
+          anchorKey: startKey,
+          title: 'Start a session',
+          message:
+              'Tap Start session to begin — the tour waits for your action.',
+          gate: OvermarkStepGate.action,
+        ),
+        OvermarkStep(
+          anchorKey: logKey,
+          title: 'Sessions',
+          message:
+              'Open Sessions for prepare, scroll-follow, and teach-by-doing on '
+              'a lazy list row.',
+          // Match the nav chip — wide Expanded + circle used longestSide and
+          // blew the hole up; rrect follows the tight icon+label bounds.
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          radius: 18,
+        ),
+        OvermarkStep(
+          anchorKey: youKey,
+          title: 'You',
+          message:
+              'Coaching tips, tip presence, and a quiet tour of that screen.',
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          radius: 18,
+        ),
+      ];
+
+  Future<void> showFirstRun(BuildContext context) async {
+    final OvermarkOutcome outcome = await Overmark.showOnce(
+      context,
+      tourId: tourId,
+      storage: storage,
+      controller: controller,
+      steps: steps,
+    );
+    onOutcome(outcome);
+  }
+
+  Future<void> replayDefault(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        steps: steps,
+      ),
+    );
+  }
+
+  Future<void> replayActionOnly(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: startKey,
+            title: 'Teach by doing',
+            message:
+                'Tap the highlighted control. Next stays hidden until you do.',
+            gate: OvermarkStepGate.action,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> replayCustom(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        labels: const OvermarkLabels(
+          next: 'Next',
+          previous: 'Back',
+          skip: 'Skip',
+          done: 'Done',
+        ),
+        theme: OvermarkTheme(
+          scrimColor: const Color(0xFF0A0A0A).withAlpha(200),
+          spotlightBorderColor: const Color(0xFFFFFFFF).withAlpha(220),
+          spotlightBorderWidth: 1.5,
+          spotlightRadius: 14,
+          spotlightPadding: const EdgeInsets.all(8),
+          cardColor: const Color(0xFF171717),
+          cardRadius: 16,
+          cardPadding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          titleStyle: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+            color: Color(0xFFF4F4F4),
+          ),
+          messageStyle: const TextStyle(
+            fontSize: 13.5,
+            height: 1.45,
+            color: Color(0xFFA8A8A8),
+          ),
+          skipStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF7A7A7A),
+          ),
+          buttonColor: const Color(0xFF2563EB),
+          buttonLabelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+          buttonRadius: 10,
+          indicatorActiveColor: const Color(0xFF2563EB),
+          indicatorColor: const Color(0xFF3A3A3A),
+        ),
+        config: const OvermarkConfig(advanceOnBarrierTap: false),
+        steps: steps,
+      ),
+    );
+  }
+
+  Future<void> replayNoLeader(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        theme: const OvermarkTheme(showLeaderLine: false),
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: searchKey,
+            title: 'No leader line',
+            message:
+                'showLeaderLine: false — the card explains without an arrow.',
+          ),
+          OvermarkStep(
+            anchorKey: scheduleKey,
+            title: 'Still docks',
+            message: 'Placement still avoids the hole; only the arrow is off.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> replayLockBack(BuildContext context) async {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'System / gesture back is locked. Use Skip or Got it to leave.',
+        ),
+        duration: const Duration(seconds: 3),
+        margin: GlassNavMetrics.snackBarMargin(context),
+      ),
+    );
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        config: const OvermarkConfig(dismissible: false),
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: searchKey,
+            title: 'Back is locked',
+            message:
+                'Try the system back gesture — the tour stays. Skip still works.',
+          ),
+          OvermarkStep(
+            anchorKey: startKey,
+            title: 'Finish when ready',
+            message:
+                'Got it ends the tour. dismissible: false only blocks pop.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> demoMarkComplete(BuildContext context) async {
+    final OvermarkOutcome outcome = await Overmark.showOnce(
+      context,
+      tourId: markCompleteId,
+      storage: storage,
+      markPolicy: OvermarkMarkPolicy.onComplete,
+      controller: controller,
+      steps: <OvermarkStep>[
+        OvermarkStep(
+          anchorKey: searchKey,
+          title: 'Mark on complete',
+          message:
+              'Skip now and the flag stays clear. Finish with Got it to mark.',
+        ),
+        OvermarkStep(
+          anchorKey: scheduleKey,
+          title: 'Finish to persist',
+          message: 'Only OvermarkOutcome.completed writes the once-only flag.',
+        ),
+      ],
+    );
+    if (!context.mounted) return;
+    await _reportMark(context, markCompleteId, outcome, 'onComplete');
+  }
+
+  Future<void> demoMarkAction(BuildContext context) async {
+    final OvermarkOutcome outcome = await Overmark.showOnce(
+      context,
+      tourId: markActionId,
+      storage: storage,
+      markPolicy: OvermarkMarkPolicy.onAction,
+      controller: controller,
+      steps: <OvermarkStep>[
+        OvermarkStep(
+          anchorKey: startKey,
+          title: 'Mark on action',
+          message: 'Tap Start session — the flag is written on completeAction.',
+          gate: OvermarkStepGate.action,
+        ),
+      ],
+    );
+    if (!context.mounted) return;
+    await _reportMark(context, markActionId, outcome, 'onAction');
+  }
+
+  Future<void> resetFlags(BuildContext context) async {
+    await storage.reset(tourId);
+    await storage.reset(markCompleteId);
+    await storage.reset(markActionId);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'All once-only flags cleared (home, mark complete, mark action).',
+        ),
+        margin: GlassNavMetrics.snackBarMargin(context),
+      ),
+    );
+  }
+
+  /// Whisper: light scrim, pointers pass through under the tip.
+  Future<void> demoWhisper(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        theme: OvermarkTheme(
+          scrimColor: Colors.black.withAlpha(55),
+          showLeaderLine: false,
+        ),
+        config: const OvermarkConfig(
+          pointerMode: OvermarkPointerMode.whisper,
+          advanceOnBarrierTap: false,
+        ),
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: searchKey,
+            title: 'Whisper mode',
+            message:
+                'Scrim is soft and non-blocking — tap around the tip. '
+                'The card still receives presses.',
+          ),
+          OvermarkStep(
+            anchorKey: scheduleKey,
+            title: 'Contextual tip',
+            message: 'Use whisper for gentle hints that do not freeze the UI.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _reportMark(
+    BuildContext context,
+    String tourId,
+    OvermarkOutcome outcome,
+    String policy,
+  ) async {
+    onOutcome(outcome);
+    final bool shown = await storage.hasShown(tourId);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$policy → ${outcome.name}. Flag stored: $shown',
+        ),
+        duration: const Duration(seconds: 4),
+        margin: GlassNavMetrics.snackBarMargin(context),
+      ),
+    );
+  }
+}

@@ -1,0 +1,3 @@
+# Keep the pub.dev archive lean. README embeds demos via absolute
+# raw.githubusercontent.com URLs (required for images on pub.dev).
+doc/*.gif

@@ -37,59 +37,70 @@ class OvermarkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final step = details.step;
     final showSkip = config.showSkip && !details.isLast;
+    final showPrevious = config.showPrevious && !details.isFirst;
+    final showNext = !details.isAwaitingAction;
 
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Material(
-        color: Colors.transparent,
-        child: Container(
-          padding: theme.cardPadding,
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(theme.cardRadius),
-            boxShadow: theme.cardShadows,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              if (step.title != null)
-                Text(step.title!, style: theme.titleStyle),
-              if (step.title != null && step.message != null)
-                const SizedBox(height: 8),
-              if (step.message != null)
-                Text(step.message!, style: theme.messageStyle),
-              const SizedBox(height: 16),
-              Row(
-                children: <Widget>[
-                  if (showSkip)
-                    InkWell(
-                      onTap: details.skip,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(labels.skip, style: theme.skipStyle),
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: theme.cardPadding,
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(theme.cardRadius),
+          boxShadow: theme.cardShadows,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (step.title != null)
+              Text(step.title!, style: theme.titleStyle),
+            if (step.title != null && step.message != null)
+              const SizedBox(height: 8),
+            if (step.message != null)
+              Text(step.message!, style: theme.messageStyle),
+            const SizedBox(height: 16),
+            Row(
+              children: <Widget>[
+                if (showPrevious)
+                  InkWell(
+                    onTap: details.previous,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(labels.previous, style: theme.skipStyle),
+                    ),
+                  ),
+                if (showSkip)
+                  InkWell(
+                    onTap: details.skip,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(labels.skip, style: theme.skipStyle),
+                    ),
+                  ),
+                const Spacer(),
+                if (config.showIndicator) ...<Widget>[
+                  for (int i = 0; i < details.stepCount; i++)
+                    Container(
+                      width: theme.indicatorSize,
+                      height: theme.indicatorSize,
+                      margin: EdgeInsets.only(right: theme.indicatorSpacing),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i == details.index
+                            ? theme.indicatorActiveColor
+                            : theme.indicatorColor,
                       ),
                     ),
-                  const Spacer(),
-                  if (config.showIndicator) ...<Widget>[
-                    for (int i = 0; i < details.stepCount; i++)
-                      Container(
-                        width: theme.indicatorSize,
-                        height: theme.indicatorSize,
-                        margin: EdgeInsets.only(right: theme.indicatorSpacing),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i == details.index
-                              ? theme.indicatorActiveColor
-                              : theme.indicatorColor,
-                        ),
-                      ),
-                    const SizedBox(width: 12),
-                  ],
+                  if (showNext) const SizedBox(width: 12),
+                ],
+                if (showNext)
                   Material(
                     color: theme.buttonColor,
                     borderRadius: BorderRadius.circular(theme.buttonRadius),
@@ -105,10 +116,9 @@ class OvermarkCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
         ),
       ),
     );

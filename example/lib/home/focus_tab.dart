@@ -1,0 +1,280 @@
+import 'package:flutter/material.dart';
+
+import '../data/schedule_blocks.dart';
+import '../lab/overmark_lab.dart';
+import '../shell/glass_nav_bar.dart';
+import '../theme/still_motion.dart';
+import 'widgets/progress_track.dart';
+import 'widgets/recent_row.dart';
+import 'widgets/schedule_tile.dart';
+import 'widgets/search_field.dart';
+import 'widgets/start_button.dart';
+import 'widgets/status_chip.dart';
+
+class FocusTab extends StatelessWidget {
+  const FocusTab({
+    required this.dark,
+    required this.reduceMotion,
+    required this.enter,
+    required this.statusPulse,
+    required this.stagger,
+    required this.running,
+    required this.ctaPressed,
+    required this.activeBlock,
+    required this.lastOutcome,
+    required this.searchKey,
+    required this.scheduleKey,
+    required this.startKey,
+    required this.onCtaTapDown,
+    required this.onCtaTapUp,
+    required this.onCtaTapCancel,
+    required this.onSelectBlock,
+    required this.onReplay,
+    required this.onAction,
+    required this.onNoLeader,
+    required this.onLockBack,
+    required this.onMarkComplete,
+    required this.onMarkAction,
+    required this.onCustom,
+    required this.onWhisper,
+    super.key,
+  });
+
+  final bool dark;
+  final bool reduceMotion;
+  final AnimationController enter;
+  final AnimationController statusPulse;
+  final Animation<double> Function(double start, double end) stagger;
+  final bool running;
+  final bool ctaPressed;
+  final int activeBlock;
+  final String lastOutcome;
+  final GlobalKey searchKey;
+  final GlobalKey scheduleKey;
+  final GlobalKey startKey;
+  final VoidCallback onCtaTapDown;
+  final VoidCallback onCtaTapUp;
+  final VoidCallback onCtaTapCancel;
+  final ValueChanged<int> onSelectBlock;
+  final VoidCallback onReplay;
+  final VoidCallback onAction;
+  final VoidCallback onNoLeader;
+  final VoidCallback onLockBack;
+  final VoidCallback onMarkComplete;
+  final VoidCallback onMarkAction;
+  final VoidCallback onCustom;
+  final VoidCallback onWhisper;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final Block block = today[activeBlock];
+    final double bottomInset = GlassNavMetrics.contentBottomInset(context);
+
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: <Widget>[
+          FadeSlide(
+            animation: reduceMotion
+                ? const AlwaysStoppedAnimation<double>(1)
+                : stagger(0.0, 0.35),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+              child: Row(
+                children: <Widget>[
+                  Text('Still', style: text.titleLarge),
+                  const SizedBox(width: 12),
+                  StatusChip(
+                    running: running,
+                    pulse: statusPulse,
+                    reduceMotion: reduceMotion,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(24, 32, 24, bottomInset),
+              children: <Widget>[
+                FadeSlide(
+                  animation: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : stagger(0.08, 0.42),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Tue · focus block',
+                        style: text.labelSmall?.copyWith(
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        switchInCurve: easeOut,
+                        switchOutCurve: easeOut,
+                        transitionBuilder:
+                            (Widget child, Animation<double> anim) {
+                          return FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: const Offset(0, 0.06),
+                                end: Offset.zero,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: Text(
+                          running ? '24:17' : '25:00',
+                          key: ValueKey<bool>(running),
+                          style: text.displayLarge,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        child: Text(
+                          '${block.label} · product spec',
+                          key: ValueKey<String>(block.label),
+                          style: text.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(height: 26),
+                      StartButton(
+                        key: startKey,
+                        running: running,
+                        pressed: ctaPressed,
+                        reduceMotion: reduceMotion,
+                        onTapDown: onCtaTapDown,
+                        onTapUp: onCtaTapUp,
+                        onTapCancel: onCtaTapCancel,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 40),
+                FadeSlide(
+                  animation: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : stagger(0.18, 0.52),
+                  child: SearchField(
+                    key: searchKey,
+                    dark: dark,
+                  ),
+                ),
+                const SizedBox(height: 36),
+                FadeSlide(
+                  animation: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : stagger(0.26, 0.58),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Text('Schedule', style: text.titleMedium),
+                          const Spacer(),
+                          Text(
+                            '3 of 5 done',
+                            style: text.labelSmall,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ProgressTrack(
+                        progress: 3 / 5,
+                        dark: dark,
+                        reduceMotion: reduceMotion,
+                        enter: enter,
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        key: scheduleKey,
+                        height: 118,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: today.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 10),
+                          itemBuilder: (BuildContext context, int index) {
+                            final double delay =
+                                0.32 + (index * 0.05).clamp(0.0, 0.25);
+                            return FadeSlide(
+                              animation: reduceMotion
+                                  ? const AlwaysStoppedAnimation<double>(1)
+                                  : stagger(
+                                      delay,
+                                      (delay + 0.28).clamp(0.0, 1.0),
+                                    ),
+                              child: ScheduleTile(
+                                block: today[index],
+                                selected: index == activeBlock,
+                                dark: dark,
+                                onTap: () => onSelectBlock(index),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 40),
+                FadeSlide(
+                  animation: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : stagger(0.40, 0.72),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text('Recent', style: text.titleMedium),
+                      const SizedBox(height: 6),
+                      const RecentRow(
+                        title: 'Write RFC outline',
+                        meta: '50 min · yesterday',
+                      ),
+                      const RecentRow(
+                        title: 'Refactor onboarding',
+                        meta: '25 min · yesterday',
+                      ),
+                      const RecentRow(
+                        title: 'Read research notes',
+                        meta: '15 min · Mon',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+                FadeSlide(
+                  animation: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : stagger(0.52, 0.85),
+                  child: OvermarkLab(
+                    lastOutcome: lastOutcome,
+                    onReplay: onReplay,
+                    onAction: onAction,
+                    onNoLeader: onNoLeader,
+                    onLockBack: onLockBack,
+                    onMarkComplete: onMarkComplete,
+                    onMarkAction: onMarkAction,
+                    onCustom: onCustom,
+                    onWhisper: onWhisper,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
