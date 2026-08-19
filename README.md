@@ -374,6 +374,12 @@ cd example
 flutter run
 ```
 
+## Looking ahead
+
+Proposed feature **packages** (not shipped) live in [`doc/PACKAGES.md`](doc/PACKAGES.md):
+DX, Bubble, Beacon, Sopan, Tangan, and Rapi. Each is a full story, not a
+loose list of APIs.
+
 ## License
 
 MIT
