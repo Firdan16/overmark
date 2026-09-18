@@ -20,11 +20,12 @@ Future<bool> waitForStepReady({
   if (prepare != null) {
     try {
       await prepare(context);
-    } catch (error, stack) {
+    } catch (error, _) {
       assert(() {
+        // One line — full stacks look like test failures when a step is skipped.
         debugPrint(
           'Overmark: prepare() failed for step '
-          '"${step.title ?? step.message ?? 'untitled'}": $error\n$stack',
+          '"${step.title ?? step.message ?? 'untitled'}": $error',
         );
         return true;
       }());

@@ -1,38 +1,32 @@
 ## 0.2.0
 
-Teach by doing, smarter placement, and a premium spotlight identity (roadmap
-0.3 features shipped here). New visual/behaviour knobs default off so existing
-tours keep the previous look.
+Teach by doing, calmer placement, and tours that keep up with real UI. New knobs
+default off so existing tours keep the previous look.
 
 - **Action steps** (`OvermarkStepGate.action`): the spotlight hole passes taps
   through to the real target; advance with `OvermarkController.completeAction`
   (or `OvermarkStepDetails.completeAction`). Next is hidden while awaiting.
+- **Whisper mode** (`OvermarkPointerMode.whisper`): soft, non-blocking tips —
+  taps pass through the scrim; the card stays interactive.
 - **Anchor readiness**: steps wait for their anchor to mount (timeout + poll),
   with optional `prepare` for lazy lists. Failed steps are skipped instead of
-  dropping silently at entry. Mid-tour transitions use Exit → Travel → Reveal:
-  the card fades out on the current hole, the list may scroll under a calm
-  scrim, then the spotlight morphs onto the new target with a soft card entrance.
+  dropping silently. Between steps: Exit → Travel → Reveal — the card fades on
+  the current hole, the list may scroll under a calm scrim, then the spotlight
+  settles on the new target with a soft card entrance.
 - **Scroll follow**: configurable `scrollAlignment`, `scrollDuration`, and
-  `scrollCurve`; hole and card stay locked to the target while scrolling.
+  `scrollCurve`; hole and card stay locked to the target while scrolling
+  (rebuilds coalesced to one per frame).
 - **Smart docking**: auto placement above / below / start / end (RTL-aware),
   keyboard-safe, with an optional leader line (`OvermarkTheme.showLeaderLine`).
 - **Mark policy** on `showOnce`: `onStart` (default), `onComplete`, or
   `onAction`.
-- **Default Back** control via `OvermarkLabels.previous` and
+- **Default Back** via `OvermarkLabels.previous` and
   `OvermarkConfig.showPrevious`.
 - **Lock system back** with `OvermarkConfig.dismissible: false`.
-- **Cinematic morph**: hole geometry lerps between steps (center + size,
-  rrect-unified); scroll-follow still snaps.
-- **Card Pop-in**: `OvermarkCardMotion` (`none` / `fade` / `fadeSlide` /
-  `fadeScale`) — scale begins at 0.96, never 0.
-- **Soft rim / glow** and optional **pulse** on `OvermarkTheme`.
-- **Focus layers**: `OvermarkStep.secondaryFocus` + `secondaryHoleStrength`.
-- **Whisper mode**: `OvermarkPointerMode.whisper` for non-blocking tips.
-- **Optional haptics**: `OvermarkHaptics` (off by default).
-- Example app split out of a single `main.dart`; lab demos for whisper,
-  action gates, and once-only policies; Sessions tab for lazy-list + `prepare`.
-- **Scroll follow performance**: coalesce hole/card rebuilds to at most one
-  per frame while the target scrolls; isolate spotlight / card / leader paints.
+- **Optional polish** (off by default): card motion (`OvermarkCardMotion`),
+  soft rim / glow / pulse, haptics (`OvermarkHaptics`).
+- Example app rebuilt as **Still** (focus timer): lab demos for full tour,
+  whisper, action, mark policies; Sessions tab for lazy-list + `prepare`.
 
 ## 0.1.2
 

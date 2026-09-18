@@ -8,30 +8,28 @@ the user actually taps the highlighted control.
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/basic_example.gif" alt="Default Overmark tour" width="240" />
+  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/action_example.gif" alt="Action step — tap the real control to advance" width="240" />
   &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/custom_example.gif" alt="Custom-themed Overmark tour" width="240" />
+  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/whisper_example.gif" alt="Whisper mode — soft non-blocking tips" width="240" />
 </p>
 
 <p align="center">
-  <sub>Default theme · Custom theme</sub>
+  <sub>Action step · Whisper tips</sub>
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/action_example.gif" alt="Action step — tap the real control to advance" width="200" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/whisper_example.gif" alt="Whisper mode — soft non-blocking tips" width="200" />
-  &nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/scrollable_item_example.gif" alt="Lazy list — prepare, scroll, then reveal" width="200" />
+  <img src="https://raw.githubusercontent.com/Firdan16/overmark/main/doc/scrollable_item_example.gif" alt="Lazy list — prepare, scroll, then reveal" width="240" />
 </p>
 
 <p align="center">
-  <sub>Action step · Whisper tips · Lazy list + prepare</sub>
+  <sub>Lazy list + prepare</sub>
 </p>
 
 - **No dependencies.** Just Flutter. Nothing is pulled into your app.
 - **Teach by doing.** Action steps pass taps through the hole to the real
   widget and wait for `completeAction`.
+- **Whisper when you need it.** Soft, non-blocking tips that do not freeze the
+  rest of the UI.
 - **Fits any theme.** Every colour and text style falls back to the ambient
   `ThemeData`, so the default look is neutral in light and dark alike.
 - **Customisable to the pixel.** Restyle through `OvermarkTheme`, or replace the
@@ -41,8 +39,6 @@ the user actually taps the highlighted control.
 - **Keeps up.** The spotlight tracks its anchor through rotation, resize, and
   scrolling, waits for lazy-list items to mount, and docks the card around the
   hole with an optional leader line.
-- **Premium spotlight.** Soft rim / glow, whisper (non-blocking) tips, card
-  Pop-in, and optional haptics — all opt-in.
 
 ## Install
 
@@ -226,10 +222,8 @@ await Overmark.show(
 | Group | Fields |
 | --- | --- |
 | Spotlight | `scrimColor`, `spotlightBorderColor`, `spotlightBorderWidth`, `spotlightRadius`, `spotlightPadding` |
-| Soft mask | `spotlightRimBlur`, `spotlightRimColor`, `spotlightGlowBlur`, `spotlightGlowColor` |
-| Pulse | `spotlightPulse`, `spotlightPulseAmplitude`, `spotlightPulseDuration` |
-| Card motion | `cardMotion` (`none` / `fade` / `fadeSlide` / `fadeScale`), `cardMotionOffset`, `cardMotionScaleBegin` |
 | Card | `cardColor`, `cardRadius`, `cardPadding`, `cardMargin`, `cardGap`, `cardShadows` |
+| Card motion | `cardMotion` (`none` / `fade` / `fadeSlide` / `fadeScale`) — optional |
 | Leader | `showLeaderLine`, `leaderLineColor`, `leaderLineWidth` |
 | Text | `titleStyle`, `messageStyle`, `skipStyle`, `buttonLabelStyle` |
 | Button | `buttonColor`, `buttonPadding`, `buttonRadius` |
@@ -256,9 +250,6 @@ config: const OvermarkConfig(
   showIndicator: true,
   animationDuration: Duration(milliseconds: 320),
   animationCurve: Curves.easeOutCubic,
-  cardMotionDuration: null,    // null → animationDuration
-  cardMotionCurve: null,       // null → strong ease-out Pop-in
-  transitionDuration: Duration(milliseconds: 180),
   ensureVisible: true,
   scrollAlignment: 0.5,        // 0.0 leading, 0.5 center
   readinessTimeout: Duration(seconds: 3),
@@ -361,13 +352,10 @@ on current stable.
 
 ## Example
 
-A runnable demo lives in [`example/`](example): a first-run tour with an action
-step, an Overmark lab (whisper, action, mark policies, locked back, leader
-line), a Sessions tab for lazy-list + `prepare`, a custom theme, a light/dark
-toggle, and a `shared_preferences` storage adapter.
-
-The GIFs at the top were recorded from that app: default and custom themes,
-then action steps, whisper tips, and scrollable / lazy anchors.
+A runnable demo lives in [`example/`](example) (**Still** — a focus timer):
+first-run tour with an action step, lab demos for whisper / action / mark
+policies, a Sessions tab for lazy-list + `prepare`, light/dark toggle, and a
+`shared_preferences` storage adapter. The GIFs above were recorded from that app.
 
 ```sh
 cd example
