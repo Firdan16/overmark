@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:overmark/overmark.dart';
 
@@ -297,8 +299,7 @@ class HomeTourDemos {
           OvermarkStep(
             anchorKey: searchKey,
             title: 'Whisper mode',
-            message:
-                'Scrim is soft and non-blocking — tap around the tip. '
+            message: 'Scrim is soft and non-blocking — tap around the tip. '
                 'The card still receives presses.',
           ),
           OvermarkStep(

@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:overmark/overmark.dart';
 
@@ -6,7 +8,8 @@ OvermarkAnnouncement buildWidgetAnnouncement() {
     id: 'still-widgets-ready-v1',
     eyebrow: 'New in Still',
     title: 'Widgets are ready',
-    message: 'Keep your focus visible with a quick glance from your home screen.',
+    message:
+        'Keep your focus visible with a quick glance from your home screen.',
     items: const <OvermarkAnnouncementItem>[
       OvermarkAnnouncementItem(
         id: 'android-home-screen',
@@ -58,8 +61,8 @@ class WidgetAnnouncementLauncher extends StatelessWidget {
                     Text(
                       'Widgets are ready',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                     const SizedBox(height: 3),
                     Text(

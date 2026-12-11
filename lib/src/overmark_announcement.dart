@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'flutter_material.dart';
 
 /// The result of an informational announcement.
 enum OvermarkAnnouncementOutcome {
@@ -77,9 +77,9 @@ class OvermarkAnnouncementItem {
     this.metadata = const <String>[],
     this.icon,
     this.builder,
-  }) : assert(id != '', 'id must not be empty'),
-       assert(title != '', 'title must not be empty'),
-       assert(description != '', 'description must not be empty');
+  })  : assert(id != '', 'id must not be empty'),
+        assert(title != '', 'title must not be empty'),
+        assert(description != '', 'description must not be empty');
 
   /// Stable item id.
   final String id;

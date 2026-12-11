@@ -21,11 +21,14 @@ external service — it is a pure client-side Flutter library.
 - Package validation: `flutter pub publish --dry-run`.
 
 ### Non-obvious caveats
-- **`dart format` version drift:** `dart format --output=none --set-exit-if-changed .`
-  currently reports `example/lib/main.dart` as needing reformatting under the
-  installed stable Dart formatter, even though `flutter analyze` is clean. This is
-  a formatter-version difference from when the file was committed, not a code bug.
-  Do **not** reformat committed files unless that is the explicit task.
+- **Supported range:** Flutter 3.27 / Dart 3.6 and newer. CI runs analyze and
+  tests on 3.27.0, stable, and beta (beta may fail without blocking).
+- **Formatting is checked on stable only**, because the formatter's output
+  shifts between SDK releases. Format with the current stable `dart format`.
+- **Material import:** `package:flutter/material.dart` is deprecated from
+  Flutter 3.47. Library code imports it only through
+  `lib/src/flutter_material.dart`; tests and the example add
+  `// ignore: deprecated_member_use` on their import. Overmark 1.0 moves off it.
 - **Running the demo app:** Chrome/web is the ready-to-use run target. Start it as
   a web dev server and open it in the browser:
   `cd example && flutter run -d web-server --web-port 8090 --web-hostname 0.0.0.0`

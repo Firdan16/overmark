@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -151,9 +153,8 @@ class _LabTileState extends State<LabTile> {
             : pressScaleDuration(_pressed, outMs: 150),
         curve: _pressed ? Curves.easeOut : easeOut,
         child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
           curve: easeOut,
           padding: const EdgeInsets.fromLTRB(10, 11, 10, 10),
           decoration: BoxDecoration(

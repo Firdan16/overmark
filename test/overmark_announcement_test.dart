@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:overmark/overmark.dart';
@@ -102,8 +104,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final customVisual = find.byWidgetPredicate(
-      (widget) =>
-          widget is ColoredBox && widget.color == Colors.green,
+      (widget) => widget is ColoredBox && widget.color == Colors.green,
     );
     expect(customVisual, findsOneWidget);
     expect(tester.getSize(customVisual), const Size(64, 64));

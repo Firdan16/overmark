@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'flutter_material.dart';
 
 /// Text shown on the default card's controls.
 ///
@@ -11,6 +11,8 @@ class OvermarkLabels {
     this.previous = 'Back',
     this.skip = 'Skip',
     this.done = 'Got it',
+    this.tour = 'Guided tour',
+    this.stepProgress = 'Step {current} of {total}',
   });
 
   /// Label of the advance button on every step but the last.
@@ -25,18 +27,38 @@ class OvermarkLabels {
   /// Label of the advance button on the last step.
   final String done;
 
+  /// Name screen readers announce for the tour as a whole.
+  final String tour;
+
+  /// Progress read by screen readers when a step appears.
+  ///
+  /// `{current}` is replaced with the one-based step number and `{total}`
+  /// with the number of steps, so translations can reorder them.
+  final String stepProgress;
+
+  /// Resolves [stepProgress] for the zero-based [index] of [count] steps.
+  String progress(int index, int count) {
+    return stepProgress
+        .replaceAll('{current}', '${index + 1}')
+        .replaceAll('{total}', '$count');
+  }
+
   /// Returns a copy with the given fields replaced.
   OvermarkLabels copyWith({
     String? next,
     String? previous,
     String? skip,
     String? done,
+    String? tour,
+    String? stepProgress,
   }) {
     return OvermarkLabels(
       next: next ?? this.next,
       previous: previous ?? this.previous,
       skip: skip ?? this.skip,
       done: done ?? this.done,
+      tour: tour ?? this.tour,
+      stepProgress: stepProgress ?? this.stepProgress,
     );
   }
 }

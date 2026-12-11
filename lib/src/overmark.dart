@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'flutter_material.dart';
 
 import 'overmark_announcement.dart';
 import 'overmark_announcement_config.dart';
@@ -6,6 +6,7 @@ import 'overmark_announcement_route.dart';
 import 'overmark_announcement_storage.dart';
 import 'overmark_config.dart';
 import 'overmark_controller.dart';
+import 'overmark_event.dart';
 import 'overmark_outcome.dart';
 import 'overmark_readiness.dart';
 import 'overmark_route.dart';
@@ -17,8 +18,8 @@ import 'overmark_theme.dart';
 abstract final class Overmark {
   static final InMemoryOvermarkStorage _sessionStorage =
       InMemoryOvermarkStorage();
-  static final InMemoryOvermarkAnnouncementStorage
-      _announcementSessionStorage = InMemoryOvermarkAnnouncementStorage();
+  static final InMemoryOvermarkAnnouncementStorage _announcementSessionStorage =
+      InMemoryOvermarkAnnouncementStorage();
 
   static bool _active = false;
   static bool _announcementActive = false;
@@ -55,9 +56,10 @@ abstract final class Overmark {
     VoidCallback? onSkip,
     VoidCallback? onFinish,
     VoidCallback? onActionCompleted,
+    OvermarkEventCallback? onEvent,
     RouteSettings? routeSettings,
   }) async {
-    if (_active) return OvermarkOutcome.notShown;
+    if (_active || _announcementActive) return OvermarkOutcome.notShown;
     if (steps.isEmpty || !context.mounted) return OvermarkOutcome.notShown;
 
     var cancelled = false;
@@ -73,30 +75,101 @@ abstract final class Overmark {
       return OvermarkOutcome.notShown;
     }
 
-    _active = true;
     try {
-      final outcome = await Navigator.of(
+      return await _run(
         context,
-        rootNavigator: config.useRootNavigator,
-      ).push<OvermarkOutcome>(
-        OvermarkRoute(
-          steps: steps,
-          initialIndex: firstIndex,
-          theme: theme,
-          labels: labels,
-          config: config,
-          tourController: controller,
-          onStepChanged: onStepChanged,
-          onSkip: onSkip,
-          onFinish: onFinish,
-          onActionCompleted: onActionCompleted,
-          settings: routeSettings,
-        ),
+        steps: steps,
+        firstIndex: firstIndex,
+        theme: theme,
+        labels: labels,
+        config: config,
+        controller: controller,
+        onStepChanged: onStepChanged,
+        onSkip: onSkip,
+        onFinish: onFinish,
+        onActionCompleted: onActionCompleted,
+        onEvent: onEvent,
+        routeSettings: routeSettings,
       );
-      return outcome ?? OvermarkOutcome.dismissed;
     } finally {
       cancelled = true;
+    }
+  }
+
+  /// Pushes the tour route and reports the start and end of the tour.
+  static Future<OvermarkOutcome> _run(
+    BuildContext context, {
+    required List<OvermarkStep> steps,
+    required int firstIndex,
+    required OvermarkTheme theme,
+    required OvermarkLabels labels,
+    required OvermarkConfig config,
+    required OvermarkController? controller,
+    required ValueChanged<int>? onStepChanged,
+    required VoidCallback? onSkip,
+    required VoidCallback? onFinish,
+    required VoidCallback? onActionCompleted,
+    required OvermarkEventCallback? onEvent,
+    required RouteSettings? routeSettings,
+    String? tourId,
+  }) async {
+    var lastShown = firstIndex;
+    void emit(OvermarkEvent event) {
+      if (event.type == OvermarkEventType.stepShown) {
+        lastShown = event.stepIndex ?? lastShown;
+      }
+      onEvent?.call(event);
+    }
+
+    final clock = Stopwatch()..start();
+    emit(
+      OvermarkEvent(
+        type: OvermarkEventType.tourStarted,
+        tourId: tourId,
+        stepIndex: firstIndex,
+        stepId: steps[firstIndex].id,
+        stepCount: steps.length,
+      ),
+    );
+
+    _active = true;
+    var outcome = OvermarkOutcome.dismissed;
+    try {
+      outcome = await Navigator.of(
+            context,
+            rootNavigator: config.useRootNavigator,
+          ).push<OvermarkOutcome>(
+            OvermarkRoute(
+              steps: steps,
+              initialIndex: firstIndex,
+              theme: theme,
+              labels: labels,
+              config: config,
+              tourController: controller,
+              onStepChanged: onStepChanged,
+              onSkip: onSkip,
+              onFinish: onFinish,
+              onActionCompleted: onActionCompleted,
+              onEvent: emit,
+              tourId: tourId,
+              settings: routeSettings,
+            ),
+          ) ??
+          OvermarkOutcome.dismissed;
+      return outcome;
+    } finally {
       _active = false;
+      emit(
+        OvermarkEvent(
+          type: OvermarkEventType.tourEnded,
+          tourId: tourId,
+          stepIndex: lastShown,
+          stepId: steps[lastShown].id,
+          stepCount: steps.length,
+          outcome: outcome,
+          elapsed: clock.elapsed,
+        ),
+      );
     }
   }
 
@@ -187,10 +260,11 @@ abstract final class Overmark {
     ValueChanged<int>? onStepChanged,
     VoidCallback? onSkip,
     VoidCallback? onFinish,
+    OvermarkEventCallback? onEvent,
     RouteSettings? routeSettings,
   }) async {
     final store = storage ?? _sessionStorage;
-    if (_active || await store.hasShown(tourId)) {
+    if (_active || _announcementActive || await store.hasShown(tourId)) {
       return OvermarkOutcome.notShown;
     }
     if (!context.mounted) return OvermarkOutcome.notShown;
@@ -222,34 +296,30 @@ abstract final class Overmark {
     }
 
     var actionMarked = false;
-    _active = true;
     try {
-      final outcome = await Navigator.of(
+      final resolved = await _run(
         context,
-        rootNavigator: config.useRootNavigator,
-      ).push<OvermarkOutcome>(
-        OvermarkRoute(
-          steps: steps,
-          initialIndex: firstIndex,
-          theme: theme,
-          labels: labels,
-          config: config,
-          tourController: controller,
-          onStepChanged: onStepChanged,
-          onSkip: onSkip,
-          onFinish: onFinish,
-          onActionCompleted: markPolicy == OvermarkMarkPolicy.onAction
-              ? () {
-                  if (!actionMarked) {
-                    actionMarked = true;
-                    store.markShown(tourId);
-                  }
+        steps: steps,
+        firstIndex: firstIndex,
+        theme: theme,
+        labels: labels,
+        config: config,
+        controller: controller,
+        onStepChanged: onStepChanged,
+        onSkip: onSkip,
+        onFinish: onFinish,
+        onActionCompleted: markPolicy == OvermarkMarkPolicy.onAction
+            ? () {
+                if (!actionMarked) {
+                  actionMarked = true;
+                  store.markShown(tourId);
                 }
-              : null,
-          settings: routeSettings,
-        ),
+              }
+            : null,
+        onEvent: onEvent,
+        routeSettings: routeSettings,
+        tourId: tourId,
       );
-      final resolved = outcome ?? OvermarkOutcome.dismissed;
 
       if (markPolicy == OvermarkMarkPolicy.onComplete &&
           resolved == OvermarkOutcome.completed) {
@@ -266,7 +336,6 @@ abstract final class Overmark {
       return resolved;
     } finally {
       cancelled = true;
-      _active = false;
     }
   }
 }

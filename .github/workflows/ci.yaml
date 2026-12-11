@@ -9,22 +9,31 @@ jobs:
   test:
     name: ${{ matrix.label }}
     runs-on: ubuntu-latest
+    # Beta is an early warning, not a gate.
+    continue-on-error: ${{ matrix.channel == 'beta' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           # The oldest Flutter the package claims to support.
-          - label: flutter 3.22.0
-            version: '3.22.0'
+          - label: flutter 3.27.0
+            channel: stable
+            version: '3.27.0'
           # Whatever stable is today.
           - label: flutter stable
+            channel: stable
+            version: ''
+          # The next stable, to catch framework changes (like the Material
+          # move to material_ui) before they ship.
+          - label: flutter beta
+            channel: beta
             version: ''
     steps:
       - uses: actions/checkout@v4
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: ${{ matrix.channel }}
           flutter-version: ${{ matrix.version }}
           cache: true
 
@@ -33,7 +42,10 @@ jobs:
           flutter pub get
           flutter pub get --directory example
 
+      # The formatter's output shifts between SDK releases, so only the
+      # stable leg enforces it.
       - name: Check formatting
+        if: matrix.label == 'flutter stable'
         run: dart format --output=none --set-exit-if-changed .
 
       - name: Analyze
@@ -43,5 +55,5 @@ jobs:
         run: flutter test
 
       - name: Validate the package for publishing
-        if: matrix.version == ''
+        if: matrix.label == 'flutter stable'
         run: flutter pub publish --dry-run

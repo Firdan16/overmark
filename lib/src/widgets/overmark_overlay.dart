@@ -2,13 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/material.dart';
+import '../flutter_material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../overmark_config.dart';
 import '../overmark_controller.dart';
+import '../overmark_event.dart';
 import '../overmark_haptics.dart';
+import '../overmark_keys.dart';
 import '../overmark_outcome.dart';
 import '../overmark_readiness.dart';
 import '../overmark_step.dart';
@@ -34,6 +36,9 @@ class OvermarkOverlay extends StatefulWidget {
     this.onSkip,
     this.onFinish,
     this.onActionCompleted,
+    this.onEvent,
+    this.tourId,
+    this.onBlockSemanticsChanged,
     super.key,
   });
 
@@ -70,6 +75,17 @@ class OvermarkOverlay extends StatefulWidget {
   /// Called the first time an action gate is completed.
   final VoidCallback? onActionCompleted;
 
+  /// Receives step-level [OvermarkEvent]s.
+  final OvermarkEventCallback? onEvent;
+
+  /// Id reported on events when the tour was started with `showOnce`.
+  final String? tourId;
+
+  /// Called with whether the app behind the tour should be hidden from
+  /// screen readers. False in whisper mode and while an action step waits,
+  /// so the real control stays reachable.
+  final ValueChanged<bool>? onBlockSemanticsChanged;
+
   @override
   State<OvermarkOverlay> createState() => _OvermarkOverlayState();
 }
@@ -87,21 +103,34 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
   _DockSide? _lockedDock;
   int? _lockedDockStep;
   AnimationController? _pulse;
+
   /// True while [OvermarkStep.prepare] scrolls the next anchor into place.
   bool _awaitingAnchor = false;
+
   /// Card fading out on the current hole before travel/reveal.
   bool _exiting = false;
+
   /// Force a soft card entrance after travel (even if theme.cardMotion is none).
   bool _revealCard = false;
+
   /// Last painted hole (overlay-local), used as morph origin on the next step.
   _SpotlightGeometry? _lastGeometry;
+
   /// One-shot morph begin when revealing a hole after travel.
   _SpotlightGeometry? _morphFrom;
   bool _morphConsumeScheduled = false;
+
   /// Coalesce scroll-driven rebuilds to at most one [setState] per frame.
   bool _scrollFrameScheduled = false;
+
   /// Avoid stacking recover callbacks while the anchor is missing.
   bool _recoverScheduled = false;
+
+  /// Time on the visible step, reported with [OvermarkEventType.actionCompleted].
+  final Stopwatch _stepClock = Stopwatch();
+
+  /// Last value sent to [OvermarkOverlay.onBlockSemanticsChanged].
+  bool? _blockingSemantics;
 
   @override
   void initState() {
@@ -214,6 +243,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
     if (_closed || !_isAwaitingAction) return;
     overmarkHaptic(widget.config.haptics);
     _actionCompleted = true;
+    _emit(OvermarkEventType.actionCompleted, elapsed: _stepClock.elapsed);
     if (!_actionNotified) {
       _actionNotified = true;
       widget.onActionCompleted?.call();
@@ -285,8 +315,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
         if (_closed || !mounted) return;
 
         final OvermarkStep destination = widget.steps[index];
-        final bool needsTravel =
-            !_isRectComfortable(destination.resolveRect());
+        final bool needsTravel = !_isRectComfortable(destination.resolveRect());
 
         _morphFrom = _lastGeometry;
         setState(() {
@@ -324,6 +353,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
           });
           return;
         }
+        _emit(OvermarkEventType.stepUnavailable, index: index);
         index += direction;
       }
 
@@ -341,8 +371,41 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
     }
   }
 
+  void _emit(OvermarkEventType type, {int? index, Duration? elapsed}) {
+    final onEvent = widget.onEvent;
+    if (onEvent == null) return;
+    final i = index ?? _index;
+    onEvent(
+      OvermarkEvent(
+        type: type,
+        tourId: widget.tourId,
+        stepIndex: i,
+        stepId: widget.steps[i].id,
+        stepCount: widget.steps.length,
+        elapsed: elapsed,
+      ),
+    );
+  }
+
+  /// Hides the app behind the tour from screen readers, except in whisper
+  /// mode and while an action step waits for the real control.
+  void _syncSemanticsBlock(bool block) {
+    if (_blockingSemantics == block) return;
+    _blockingSemantics = block;
+    final callback = widget.onBlockSemanticsChanged;
+    if (callback == null) return;
+    // The barrier lives in another overlay entry; update it after this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_closed) callback(block);
+    });
+  }
+
   void _onStepShown({bool notify = true}) {
     if (notify) widget.onStepChanged?.call(_index);
+    _stepClock
+      ..reset()
+      ..start();
+    _emit(OvermarkEventType.stepShown);
     _attachScrollPosition();
     unawaited(_prepareStepVisuals());
   }
@@ -435,10 +498,11 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
               top: media.padding.top + 8,
               right: 16,
               child: TextButton(
+                key: OvermarkKeys.skip,
                 onPressed: skip,
                 style: TextButton.styleFrom(
-                  foregroundColor: theme.skipStyle?.color ??
-                      colors.onSurface.withAlpha(200),
+                  foregroundColor:
+                      theme.skipStyle?.color ?? colors.onSurface.withAlpha(200),
                   visualDensity: VisualDensity.compact,
                 ),
                 child: Text(
@@ -517,10 +581,10 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
       child: card,
     );
     // After travel, always give the card a soft entrance (never appear from nothing).
-    final OvermarkCardMotion motion = _revealCard &&
-            theme.cardMotion == OvermarkCardMotion.none
-        ? OvermarkCardMotion.fadeSlide
-        : theme.cardMotion;
+    final OvermarkCardMotion motion =
+        _revealCard && theme.cardMotion == OvermarkCardMotion.none
+            ? OvermarkCardMotion.fadeSlide
+            : theme.cardMotion;
     if (motion == OvermarkCardMotion.none) {
       return keyed;
     }
@@ -529,8 +593,8 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
         ? Duration.zero
         : (widget.config.cardMotionDuration ??
             const Duration(milliseconds: 200));
-    final curve = widget.config.cardMotionCurve ??
-        const Cubic(0.23, 1.0, 0.32, 1.0);
+    final curve =
+        widget.config.cardMotionCurve ?? const Cubic(0.23, 1.0, 0.32, 1.0);
 
     return AnimatedSwitcher(
       duration: duration,
@@ -573,9 +637,8 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
           ),
         );
       case OvermarkCardMotion.fadeScale:
-        final begin = theme.cardMotionScaleBegin <= 0
-            ? 0.96
-            : theme.cardMotionScaleBegin;
+        final begin =
+            theme.cardMotionScaleBegin <= 0 ? 0.96 : theme.cardMotionScaleBegin;
         return FadeTransition(
           opacity: animation,
           child: ScaleTransition(
@@ -601,6 +664,18 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
 
   @override
   Widget build(BuildContext context) {
+    _syncSemanticsBlock(!_isWhisper && !_isAwaitingAction);
+    // Names the tour for screen readers and keeps their focus inside it.
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: widget.labels.tour,
+      child: _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     final step = widget.steps[_index];
     final rect = step.resolveRect();
 
@@ -687,9 +762,8 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
         );
     final cardChild = AnimatedOpacity(
       opacity: _exiting ? 0 : 1,
-      duration: disableAnimations
-          ? Duration.zero
-          : const Duration(milliseconds: 150),
+      duration:
+          disableAnimations ? Duration.zero : const Duration(milliseconds: 150),
       curve: const Cubic(0.23, 1.0, 0.32, 1.0),
       child: _cardWithMotion(card, theme, disableAnimations),
     );
@@ -741,8 +815,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
             spotlightLayer = AnimatedBuilder(
               animation: pulse,
               builder: (context, _) {
-                final scale =
-                    1.0 + theme.spotlightPulseAmplitude * pulse.value;
+                final scale = 1.0 + theme.spotlightPulseAmplitude * pulse.value;
                 return paintLayer(pulseScale: scale);
               },
             );
@@ -772,10 +845,10 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
                         painter: _LeaderLinePainter(
                           hole: hole,
                           cardKey: _cardKey,
-                          overlayBox: overlayBox is RenderBox &&
-                                  overlayBox.attached
-                              ? overlayBox
-                              : null,
+                          overlayBox:
+                              overlayBox is RenderBox && overlayBox.attached
+                                  ? overlayBox
+                                  : null,
                           color: theme.leaderLineColor!,
                           strokeWidth: theme.leaderLineWidth,
                         ),
@@ -1269,8 +1342,7 @@ class _LeaderLinePainter extends CustomPainter {
     // stale overlay box are not in the same tree — never call localToGlobal then.
     if (!_isDescendantOf(box, overlay)) return;
 
-    final Offset topLeft =
-        box.localToGlobal(Offset.zero, ancestor: overlay);
+    final Offset topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
     final Rect cardRect = topLeft & box.size;
     final Offset from = _edgePoint(cardRect, hole.center);
     final Offset to = _edgePoint(hole, cardRect.center);

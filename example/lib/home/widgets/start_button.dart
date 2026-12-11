@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../../theme/still_motion.dart';
@@ -35,9 +37,8 @@ class StartButton extends StatelessWidget {
             : pressScaleDuration(pressed, inMs: 110, outMs: 160),
         curve: pressed ? Curves.easeOut : easeOut,
         child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 220),
           curve: easeInOut,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 15),
           decoration: BoxDecoration(
@@ -75,8 +76,7 @@ class StartButton extends StatelessWidget {
                     return FadeTransition(
                       opacity: anim,
                       child: ScaleTransition(
-                        scale:
-                            Tween<double>(begin: 0.92, end: 1).animate(anim),
+                        scale: Tween<double>(begin: 0.92, end: 1).animate(anim),
                         child: child,
                       ),
                     );

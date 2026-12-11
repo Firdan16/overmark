@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'flutter_material.dart';
 
 /// Presentation and interaction options for an announcement sheet.
 @immutable
@@ -18,9 +18,9 @@ class OvermarkAnnouncementConfig {
     this.elevation = 12,
     this.closeLabel = 'Got it',
     this.useRootNavigator = true,
-  }) : assert(maxHeightFactor > 0 && maxHeightFactor <= 1),
-       assert(radius >= 0),
-       assert(elevation >= 0);
+  })  : assert(maxHeightFactor > 0 && maxHeightFactor <= 1),
+        assert(radius >= 0),
+        assert(elevation >= 0);
 
   /// Whether back, barrier, and drag can dismiss the sheet.
   final bool dismissible;
