@@ -1,3 +1,10 @@
+## Unreleased
+
+- Added reusable informational announcements with slide-up presentation, custom
+  items, once-only storage, accessibility semantics, and reduced-motion support.
+- Announcements are independent from spotlight tours and do not add native widget
+  or playground dependencies.
+
 ## 0.2.0
 
 Teach by doing, calmer placement, and tours that keep up with real UI. New knobs

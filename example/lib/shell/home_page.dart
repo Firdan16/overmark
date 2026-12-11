@@ -6,6 +6,8 @@ import '../demos/lazy_list_demo.dart';
 import '../home/focus_tab.dart';
 import '../home/preferences_tab.dart';
 import '../lab/home_tours.dart';
+import '../lab/widget_announcement_demo.dart';
+import '../storage/prefs_announcement_storage.dart';
 import '../storage/prefs_overmark_storage.dart';
 import '../theme/still_motion.dart';
 import 'glass_nav_bar.dart';
@@ -22,7 +24,10 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   final PrefsOvermarkStorage _storage = PrefsOvermarkStorage();
+  final PrefsAnnouncementStorage _announcementStorage =
+      PrefsAnnouncementStorage();
   final OvermarkController _tourController = OvermarkController();
+  bool _announcementScheduled = false;
   final GlobalKey _searchKey = GlobalKey();
   final GlobalKey _scheduleKey = GlobalKey();
   final GlobalKey _startKey = GlobalKey();
@@ -65,8 +70,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(milliseconds: 2800),
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _tours.showFirstRun(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _tours.showFirstRun(context);
+      if (!mounted) return;
+      await _showWidgetAnnouncementOnce();
     });
   }
 
@@ -76,6 +83,24 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     _statusPulse.dispose();
     _sessionBreath.dispose();
     super.dispose();
+  }
+
+  Future<void> _showWidgetAnnouncementOnce() async {
+    if (_announcementScheduled || !mounted || Overmark.isShowing) return;
+    _announcementScheduled = true;
+    await Overmark.showAnnouncementOnce(
+      context,
+      announcement: buildWidgetAnnouncement(),
+      storage: _announcementStorage,
+    );
+  }
+
+  Future<void> _openWidgetAnnouncement() async {
+    if (!mounted || Overmark.isShowing) return;
+    await Overmark.showAnnouncement(
+      context,
+      announcement: buildWidgetAnnouncement(),
+    );
   }
 
   void _record(OvermarkOutcome outcome) {
@@ -170,6 +195,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   onMarkAction: () => _tours.demoMarkAction(context),
                   onCustom: () => _tours.replayCustom(context),
                   onWhisper: () => _tours.demoWhisper(context),
+                  onOpenWidgets: _openWidgetAnnouncement,
                 ),
                 const LazyListDemoPage(embedded: true),
                 PreferencesTab(

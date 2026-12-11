@@ -18,6 +18,9 @@
 library;
 
 export 'src/overmark.dart';
+export 'src/overmark_announcement.dart';
+export 'src/overmark_announcement_config.dart';
+export 'src/overmark_announcement_storage.dart';
 export 'src/overmark_config.dart';
 export 'src/overmark_controller.dart' show OvermarkController;
 export 'src/overmark_outcome.dart';

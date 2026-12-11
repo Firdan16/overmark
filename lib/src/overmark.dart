@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'overmark_announcement.dart';
+import 'overmark_announcement_config.dart';
+import 'overmark_announcement_route.dart';
+import 'overmark_announcement_storage.dart';
 import 'overmark_config.dart';
 import 'overmark_controller.dart';
 import 'overmark_outcome.dart';
@@ -13,8 +17,12 @@ import 'overmark_theme.dart';
 abstract final class Overmark {
   static final InMemoryOvermarkStorage _sessionStorage =
       InMemoryOvermarkStorage();
+  static final InMemoryOvermarkAnnouncementStorage
+      _announcementSessionStorage = InMemoryOvermarkAnnouncementStorage();
 
   static bool _active = false;
+  static bool _announcementActive = false;
+  static final Set<String> _announcementChecks = <String>{};
 
   /// Whether a tour is running right now.
   static bool get isShowing => _active;
@@ -89,6 +97,71 @@ abstract final class Overmark {
     } finally {
       cancelled = true;
       _active = false;
+    }
+  }
+
+  /// Shows an informational announcement as a bottom sheet.
+  static Future<OvermarkAnnouncementOutcome> showAnnouncement(
+    BuildContext context, {
+    required OvermarkAnnouncement announcement,
+    OvermarkAnnouncementConfig config = const OvermarkAnnouncementConfig(),
+    RouteSettings? routeSettings,
+  }) async {
+    if (_active || _announcementActive || !context.mounted) {
+      return OvermarkAnnouncementOutcome.notShown;
+    }
+
+    _announcementActive = true;
+    try {
+      final outcome = await Navigator.of(
+        context,
+        rootNavigator: config.useRootNavigator,
+      ).push<OvermarkAnnouncementOutcome>(
+        OvermarkAnnouncementRoute(
+          announcement: announcement,
+          config: config,
+          settings: routeSettings,
+        ),
+      );
+      return outcome ?? OvermarkAnnouncementOutcome.dismissed;
+    } finally {
+      _announcementActive = false;
+    }
+  }
+
+  /// Shows an informational announcement only once for [announcement.id].
+  static Future<OvermarkAnnouncementOutcome> showAnnouncementOnce(
+    BuildContext context, {
+    required OvermarkAnnouncement announcement,
+    OvermarkAnnouncementStorage? storage,
+    OvermarkAnnouncementConfig config = const OvermarkAnnouncementConfig(),
+    RouteSettings? routeSettings,
+  }) async {
+    final store = storage ?? _announcementSessionStorage;
+    if (_active || _announcementActive || !context.mounted) {
+      return OvermarkAnnouncementOutcome.notShown;
+    }
+    if (!_announcementChecks.add(announcement.id)) {
+      return OvermarkAnnouncementOutcome.notShown;
+    }
+
+    try {
+      if (await store.hasShown(announcement.id) || !context.mounted) {
+        return OvermarkAnnouncementOutcome.notShown;
+      }
+
+      final outcome = await showAnnouncement(
+        context,
+        announcement: announcement,
+        config: config,
+        routeSettings: routeSettings,
+      );
+      if (outcome != OvermarkAnnouncementOutcome.notShown) {
+        await store.markShown(announcement.id);
+      }
+      return outcome;
+    } finally {
+      _announcementChecks.remove(announcement.id);
     }
   }
 

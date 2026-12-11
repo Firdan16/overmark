@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/schedule_blocks.dart';
 import '../lab/overmark_lab.dart';
+import '../lab/widget_announcement_demo.dart';
 import '../shell/glass_nav_bar.dart';
 import '../theme/still_motion.dart';
 import 'widgets/progress_track.dart';
@@ -37,6 +38,7 @@ class FocusTab extends StatelessWidget {
     required this.onMarkAction,
     required this.onCustom,
     required this.onWhisper,
+    required this.onOpenWidgets,
     super.key,
   });
 
@@ -64,6 +66,7 @@ class FocusTab extends StatelessWidget {
   final VoidCallback onMarkAction;
   final VoidCallback onCustom;
   final VoidCallback onWhisper;
+  final VoidCallback onOpenWidgets;
 
   @override
   Widget build(BuildContext context) {
@@ -226,6 +229,15 @@ class FocusTab extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 32),
+                FadeSlide(
+                  animation: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : stagger(0.34, 0.62),
+                  child: WidgetAnnouncementLauncher(
+                    onPressed: onOpenWidgets,
                   ),
                 ),
                 const SizedBox(height: 40),
