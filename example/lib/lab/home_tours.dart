@@ -5,6 +5,7 @@ import 'package:overmark/overmark.dart';
 
 import '../shell/glass_nav_bar.dart';
 import '../storage/prefs_overmark_storage.dart';
+import 'event_log_sheet.dart';
 
 /// All home-shell Overmark.show / showOnce runners.
 class HomeTourDemos {
@@ -16,6 +17,7 @@ class HomeTourDemos {
     required this.startKey,
     required this.logKey,
     required this.youKey,
+    required this.focusScroll,
     required this.onOutcome,
   });
 
@@ -30,23 +32,32 @@ class HomeTourDemos {
   final GlobalKey startKey;
   final GlobalKey logKey;
   final GlobalKey youKey;
+
+  /// The Focus tab's list. The lab sits below the fold, where the list has
+  /// already unmounted the search field, so steps scroll back up first.
+  final ScrollController focusScroll;
   final ValueChanged<OvermarkOutcome> onOutcome;
 
   List<OvermarkStep> get steps => <OvermarkStep>[
         OvermarkStep(
           anchorKey: searchKey,
+          id: 'search',
+          prepare: _revealTop,
           title: 'Jump to anything',
           message:
               'Find a project, note, or past session without leaving focus.',
         ),
         OvermarkStep(
           anchorKey: scheduleKey,
+          id: 'schedule',
           title: 'Your schedule',
           message:
               'Your day as a short timeline. Tap a block to load it into the timer.',
         ),
         OvermarkStep(
           anchorKey: startKey,
+          prepare: _revealTop,
+          id: 'start',
           title: 'Start a session',
           message:
               'Tap Start session to begin — the tour waits for your action.',
@@ -54,6 +65,7 @@ class HomeTourDemos {
         ),
         OvermarkStep(
           anchorKey: logKey,
+          id: 'sessions',
           title: 'Sessions',
           message:
               'Open Sessions for prepare, scroll-follow, and teach-by-doing on '
@@ -65,6 +77,7 @@ class HomeTourDemos {
         ),
         OvermarkStep(
           anchorKey: youKey,
+          id: 'you',
           title: 'You',
           message:
               'Coaching tips, tip presence, and a quiet tour of that screen.',
@@ -102,6 +115,7 @@ class HomeTourDemos {
         steps: <OvermarkStep>[
           OvermarkStep(
             anchorKey: startKey,
+            prepare: _revealTop,
             title: 'Teach by doing',
             message:
                 'Tap the highlighted control. Next stays hidden until you do.',
@@ -173,6 +187,7 @@ class HomeTourDemos {
         steps: <OvermarkStep>[
           OvermarkStep(
             anchorKey: searchKey,
+            prepare: _revealTop,
             title: 'No leader line',
             message:
                 'showLeaderLine: false — the card explains without an arrow.',
@@ -206,12 +221,14 @@ class HomeTourDemos {
         steps: <OvermarkStep>[
           OvermarkStep(
             anchorKey: searchKey,
+            prepare: _revealTop,
             title: 'Back is locked',
             message:
                 'Try the system back gesture — the tour stays. Skip still works.',
           ),
           OvermarkStep(
             anchorKey: startKey,
+            prepare: _revealTop,
             title: 'Finish when ready',
             message:
                 'Got it ends the tour. dismissible: false only blocks pop.',
@@ -231,6 +248,7 @@ class HomeTourDemos {
       steps: <OvermarkStep>[
         OvermarkStep(
           anchorKey: searchKey,
+          prepare: _revealTop,
           title: 'Mark on complete',
           message:
               'Skip now and the flag stays clear. Finish with Got it to mark.',
@@ -256,6 +274,7 @@ class HomeTourDemos {
       steps: <OvermarkStep>[
         OvermarkStep(
           anchorKey: startKey,
+          prepare: _revealTop,
           title: 'Mark on action',
           message: 'Tap Start session — the flag is written on completeAction.',
           gate: OvermarkStepGate.action,
@@ -281,6 +300,57 @@ class HomeTourDemos {
     );
   }
 
+  /// Analytics: logs every [OvermarkEvent] and shows the log afterwards.
+  Future<void> demoEvents(BuildContext context) async {
+    final List<OvermarkEvent> log = <OvermarkEvent>[];
+    final OvermarkOutcome outcome = await Overmark.show(
+      context,
+      controller: controller,
+      steps: steps,
+      onEvent: log.add,
+    );
+    onOutcome(outcome);
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext context) => EventLogSheet(events: log),
+    );
+  }
+
+  /// Localised copy, including what screen readers hear for each step.
+  Future<void> demoLabels(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        labels: const OvermarkLabels(
+          next: 'Lanjut',
+          previous: 'Kembali',
+          skip: 'Lewati',
+          done: 'Selesai',
+          tour: 'Tur panduan',
+          stepProgress: 'Langkah {current} dari {total}',
+        ),
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: searchKey,
+            prepare: _revealTop,
+            title: 'Cari apa saja',
+            message: 'Pembaca layar membacakan: "Langkah 1 dari 2. Cari apa '
+                'saja. ..." saat langkah ini muncul.',
+          ),
+          OvermarkStep(
+            anchorKey: scheduleKey,
+            title: 'Jadwal kamu',
+            message: 'Semua teks tombol dan pengumuman bisa diterjemahkan '
+                'lewat OvermarkLabels.',
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Whisper: light scrim, pointers pass through under the tip.
   Future<void> demoWhisper(BuildContext context) async {
     onOutcome(
@@ -298,6 +368,7 @@ class HomeTourDemos {
         steps: <OvermarkStep>[
           OvermarkStep(
             anchorKey: searchKey,
+            prepare: _revealTop,
             title: 'Whisper mode',
             message: 'Scrim is soft and non-blocking — tap around the tip. '
                 'The card still receives presses.',
@@ -309,6 +380,16 @@ class HomeTourDemos {
           ),
         ],
       ),
+    );
+  }
+
+  /// [OvermarkStep.prepare] for anchors near the top of the Focus tab.
+  Future<void> _revealTop(BuildContext context) async {
+    if (!focusScroll.hasClients || focusScroll.offset == 0) return;
+    await focusScroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
     );
   }
 

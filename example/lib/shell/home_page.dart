@@ -36,6 +36,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   final GlobalKey _logKey = GlobalKey();
   final GlobalKey _youKey = GlobalKey();
 
+  final ScrollController _focusScroll = ScrollController();
   late final HomeTourDemos _tours;
   late final AnimationController _enter;
   late final AnimationController _statusPulse;
@@ -58,6 +59,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       startKey: _startKey,
       logKey: _logKey,
       youKey: _youKey,
+      focusScroll: _focusScroll,
       onOutcome: _record,
     );
     _enter = AnimationController(
@@ -81,6 +83,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _focusScroll.dispose();
     _enter.dispose();
     _statusPulse.dispose();
     _sessionBreath.dispose();
@@ -181,6 +184,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   searchKey: _searchKey,
                   scheduleKey: _scheduleKey,
                   startKey: _startKey,
+                  scrollController: _focusScroll,
                   onCtaTapDown: () => setState(() => _ctaPressed = true),
                   onCtaTapUp: () {
                     setState(() => _ctaPressed = false);
@@ -197,6 +201,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   onMarkAction: () => _tours.demoMarkAction(context),
                   onCustom: () => _tours.replayCustom(context),
                   onWhisper: () => _tours.demoWhisper(context),
+                  onEvents: () => _tours.demoEvents(context),
+                  onLabels: () => _tours.demoLabels(context),
                   onOpenWidgets: _openWidgetAnnouncement,
                 ),
                 const LazyListDemoPage(embedded: true),

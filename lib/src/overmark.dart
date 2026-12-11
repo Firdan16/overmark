@@ -113,12 +113,32 @@ abstract final class Overmark {
     required RouteSettings? routeSettings,
     String? tourId,
   }) async {
+    // Readiness is awaited before this point, so a second show() may have
+    // started a tour meanwhile. Check again now that no await separates the
+    // check from setting the flag.
+    if (_active || _announcementActive || !context.mounted) {
+      return OvermarkOutcome.notShown;
+    }
+
     var lastShown = firstIndex;
     void emit(OvermarkEvent event) {
       if (event.type == OvermarkEventType.stepShown) {
         lastShown = event.stepIndex ?? lastShown;
       }
-      onEvent?.call(event);
+      if (onEvent == null) return;
+      // An analytics hook must never break the tour it is observing.
+      try {
+        onEvent(event);
+      } catch (error, stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: error,
+            stack: stack,
+            library: 'overmark',
+            context: ErrorDescription('while delivering $event to onEvent'),
+          ),
+        );
+      }
     }
 
     final clock = Stopwatch()..start();
@@ -282,6 +302,10 @@ abstract final class Overmark {
     if (firstIndex == null || !context.mounted) {
       return OvermarkOutcome.notShown;
     }
+
+    // Another tour may have started while readiness was awaited; do not mark
+    // a tour as shown that cannot run.
+    if (_active || _announcementActive) return OvermarkOutcome.notShown;
 
     var marked = false;
     Future<void> mark() async {

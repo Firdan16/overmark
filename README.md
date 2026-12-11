@@ -413,6 +413,9 @@ await Overmark.showOnce(
 Give steps an `id` so your numbers stay comparable when you add or reorder
 steps.
 
+`onEvent` is an observer: if it throws, the error is reported through
+`FlutterError.reportError` and the tour carries on.
+
 ## Testing your tours
 
 The default card's controls carry keys from `OvermarkKeys`, so widget tests
@@ -450,6 +453,14 @@ controller.finish();
 Callbacks are available too: `onStepChanged`, `onSkip`, `onFinish`, and
 `onEvent`.
 
+## One at a time
+
+Only one tour or announcement shows at once. A call made while another is
+showing, or while another is still waiting for its first anchor, returns
+`OvermarkOutcome.notShown` (or `OvermarkAnnouncementOutcome.notShown`), and
+`showOnce` leaves that tour unmarked so it can run later. Check
+`Overmark.isShowing` if you need to know before calling.
+
 ## Version support
 
 | | |
@@ -467,10 +478,22 @@ will make the move and raise the minimum to Flutter 3.47.
 
 ## Example
 
-A runnable demo lives in [`example/`](example) (**Still** — a focus timer):
-first-run tour with an action step, lab demos for whisper / action / mark
-policies, a Sessions tab for lazy-list + `prepare`, light/dark toggle, and a
-`shared_preferences` storage adapter. The GIFs above were recorded from that app.
+A runnable demo lives in [`example/`](example) (**Still** — a focus timer).
+The GIFs above were recorded from that app. It shows:
+
+- A first-run tour with an action step (`showOnce` with a
+  `shared_preferences` storage adapter).
+- Lab demos for whisper mode, action steps, a custom dark card, no leader
+  line, a locked back gesture, and the `onComplete` / `onAction` mark
+  policies.
+- **Events**: runs the full tour with `onEvent` and then lists every event it
+  reported.
+- **Labels**: a tour in Indonesian, including the step announcement screen
+  readers hear (`OvermarkLabels.tour` and `stepProgress`).
+- An announcement sheet ("Widgets are ready" on the You tab).
+- A Sessions tab for lazy lists with `prepare` and scroll-follow.
+- [`example/test/tour_keys_test.dart`](example/test/tour_keys_test.dart):
+  a widget test that drives a tour with `OvermarkKeys` and checks its events.
 
 ```sh
 cd example

@@ -27,6 +27,14 @@ changes.
   The framework Material import, deprecated in Flutter 3.47, is confined to one
   internal file until 1.0 moves to `material_ui`. CI covers the minimum,
   stable, and beta.
+- **Fixes**: two `show` / `showOnce` calls made while the first was still
+  waiting for its anchor could both push a tour, stacking two overlays; the
+  second now returns `notShown`, and `showOnce` leaves that tour unmarked.
+  Build output no longer ends up in the published package.
+- **Example**: new Events and Labels demos, step ids on the home tour, and a
+  widget test that drives a tour with `OvermarkKeys`. Lab tours now scroll
+  back to the top first, so their opening step is no longer skipped when the
+  lab is scrolled into view.
 
 ## 0.2.0
 
