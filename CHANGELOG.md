@@ -1,3 +1,41 @@
+## 0.5.0
+
+Bantuan menetap: help that stays after day one. Nothing in 0.4 changes.
+
+- **`OvermarkBeacon`** puts a small pulsing dot on a widget the user has not
+  tried. Tapping the dot shows a one-step whisper tip; tapping the widget
+  itself (not a drag) also retires it. The dot never flashes on load, stays
+  when another tour holds the slot, has a 32px tap target, and is its own
+  screen reader button ("New: Export"). `OvermarkBeacon.storageKey(id)` and
+  `OvermarkBeacon.refreshAll()` bring dots back after a reset.
+- **`OvermarkChecklist`** and **`OvermarkChecklistController`**: an onboarding
+  card of tasks with a progress bar. Items run a tour (ticked only when it
+  ends `completed`), run `onStart` first, or are ticked by the app with
+  `controller.complete(itemId)`. `onAllDone` fires once, when the last item
+  is ticked (not when an already-finished list loads); `hideWhenDone`,
+  `reset()`, and colour, radius, and padding options. Rows are checkboxes
+  for screen readers and the progress line is a live region.
+- **Launcher**: `OvermarkLauncherButton` (a help icon button) and
+  `Overmark.showLauncher` open a sheet that lists guides. Picking one runs
+  its `onSelected` and tour and returns the outcome; entries with a `tourId`
+  show a "Seen" badge and record the tour when it is finished there.
+- **`OvermarkForgetfulStorage`**, an `OvermarkStorage` that can `forget(id)`.
+  `InMemoryOvermarkStorage` implements it (its `reset()` still clears all),
+  and so does `overmark_prefs` 0.5.0.
+- `OvermarkLabels` gains `beacon`, `checklistProgress`, `launcherTitle`, and
+  `seen`, with `beaconLabel()` and `checklist()` helpers.
+- Beacons and checklists use the scope's storage under `beacon:<id>` and
+  `checklist:<checklistId>:<itemId>`; keep tour ids off those prefixes.
+- **Testing note:** a visible beacon pulses until it is retired, so
+  `pumpAndSettle` never settles while one is on screen. Disable animations
+  in the test's `MediaQuery` (the pulse then holds still) or pump fixed
+  durations.
+- Example: the Focus tab of Still has a "Get started with Still" checklist
+  (tour, first session, Sessions tab, What's new), a beacon on the schedule,
+  and a help button with three guides. Finishing the first-run tour or seeing
+  the first-run announcement ticks the matching items. You → Data → Reset
+  brings all of them back.
+
 ## 0.4.0
 
 Ringkas: shorter tour code. Tours written for 0.3 keep working; see the one

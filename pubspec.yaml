@@ -3,7 +3,7 @@ description: >-
   Spotlight coach marks for Flutter onboarding tours. Dims the screen,
   highlights any widget through a cut-out, and explains it in a fully
   customizable card. Zero dependencies.
-version: 0.4.0
+version: 0.5.0
 repository: https://github.com/Firdan16/overmark
 issue_tracker: https://github.com/Firdan16/overmark/issues
 

@@ -11,8 +11,8 @@ adapter.
 
 ```yaml
 dependencies:
-  overmark: ^0.4.0
-  overmark_prefs: ^0.4.0
+  overmark: ^0.5.0
+  overmark_prefs: ^0.5.0
 ```
 
 ## Use
@@ -39,6 +39,8 @@ await Overmark.showOnce(
 ```
 
 `reset(id)` forgets a tour or announcement, for a "Replay tips" setting.
+`PrefsOvermarkStorage` is also an `OvermarkForgetfulStorage`, so
+`OvermarkChecklistController.reset()` and beacon resets clear their flags.
 Pass `prefix` to keep flags apart, for example per signed-in user:
 `PrefsOvermarkStorage(prefix: 'overmark.$userId.')`.
 

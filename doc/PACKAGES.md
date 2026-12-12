@@ -1,6 +1,6 @@
 # Overmark — roadmap
 
-Versi sekarang: **0.3.0 Kokoh**. Urutan ke depan: perkuat pondasi dulu, lalu
+Versi sekarang: **0.5.0 Bantuan menetap**. Urutan ke depan: perkuat pondasi dulu, lalu
 ringkaskan API, lalu jadikan Overmark bantuan yang hidup setelah hari pertama.
 Target bulan adalah perkiraan (satu rilis per 6–8 minggu).
 
@@ -32,7 +32,7 @@ Flutter terbaru. Detail di [CHANGELOG](../CHANGELOG.md).
 Belum selesai dari rencana 0.3: teks kartu yang sempat kosong di web belum
 bisa direproduksi di Chromium headless, jadi belum ada perbaikan.
 
-## 0.4 Ringkas — versi ini
+## 0.4 Ringkas — selesai
 
 Kode tur lebih pendek. (Dulu paket **DX**.)
 
@@ -49,16 +49,23 @@ Kode tur lebih pendek. (Dulu paket **DX**.)
 Gerbang: Quick start di README sekitar 15 baris; API lama tetap jalan
 (satu-satunya perubahan sumber: `anchorKey` sekarang nullable).
 
-## 0.5 Bantuan menetap — target Jun 2027
+## 0.5 Bantuan menetap — versi ini
 
 Overmark berguna setelah first-run. (Dulu paket **Beacon**, ditambah ide baru.)
 
 - `OvermarkBeacon`: titik pulse di fitur, ketuk untuk whisper satu langkah.
-- `OvermarkChecklist`: daftar tugas onboarding dengan progres; tiap item bisa
-  memulai tur atau action step.
-- Launcher: tombol atau menu yang membuka daftar tur, supaya tur dimulai user.
+  Hilang selamanya setelah titik atau fiturnya diketuk; bisa dimunculkan lagi
+  dengan `forget` + `OvermarkBeacon.refreshAll()`.
+- `OvermarkChecklist` + `OvermarkChecklistController`: daftar tugas onboarding
+  dengan progres; tiap item bisa memulai tur, menjalankan `onStart`, atau
+  dicentang app lewat `complete(itemId)`.
+- Launcher: `OvermarkLauncherButton` dan `Overmark.showLauncher` membuka sheet
+  daftar tur, dengan lencana "Seen" untuk tur yang sudah dilihat.
+- `OvermarkForgetfulStorage` (`forget(id)`), dipakai storage bawaan dan
+  `overmark_prefs`.
 
-Gerbang: app contoh Still memakai checklist dan beacon di layar nyata.
+Gerbang: app contoh Still memakai checklist, beacon, dan launcher di tab
+Focus; You → Data → Reset memunculkan semuanya lagi. Terpenuhi.
 
 ## 0.6 Pintar — target Agu 2027
 

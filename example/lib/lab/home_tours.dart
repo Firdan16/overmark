@@ -19,6 +19,7 @@ class HomeTourDemos {
     required this.youKey,
     required this.focusScroll,
     required this.onOutcome,
+    this.onHomeTourCompleted,
   });
 
   static const String tourId = 'home_tour_v2';
@@ -37,6 +38,15 @@ class HomeTourDemos {
   /// already unmounted the search field, so steps scroll back up first.
   final ScrollController focusScroll;
   final ValueChanged<OvermarkOutcome> onOutcome;
+
+  /// Runs when the Focus tour finishes, however it was started, so the
+  /// checklist's "Take the quick tour" ticks itself.
+  final VoidCallback? onHomeTourCompleted;
+
+  void _report(OvermarkOutcome outcome) {
+    if (outcome == OvermarkOutcome.completed) onHomeTourCompleted?.call();
+    onOutcome(outcome);
+  }
 
   List<OvermarkStep> get steps => <OvermarkStep>[
         OvermarkStep(
@@ -94,11 +104,11 @@ class HomeTourDemos {
       controller: controller,
       steps: steps,
     );
-    onOutcome(outcome);
+    _report(outcome);
   }
 
   Future<void> replayDefault(BuildContext context) async {
-    onOutcome(
+    _report(
       await Overmark.show(
         context,
         controller: controller,
@@ -441,6 +451,90 @@ class HomeTourDemos {
     onOutcome(await b);
     await note;
   }
+
+  /// 0.5: the onboarding checklist on the Focus tab.
+  static const String checklistId = 'still_onboarding_v1';
+
+  /// 0.5: tasks of the onboarding checklist. [openSessions] and
+  /// [openWidgets] take the user to the real feature; home_page ticks those
+  /// items when the user gets there.
+  List<OvermarkChecklistItem> checklistItems({
+    required VoidCallback openSessions,
+    required Future<void> Function() openWidgets,
+  }) {
+    return <OvermarkChecklistItem>[
+      OvermarkChecklistItem(
+        id: 'tour',
+        title: 'Take the quick tour',
+        description: 'Five stops around the Focus screen.',
+        icon: Icons.explore_outlined,
+        steps: steps,
+      ),
+      const OvermarkChecklistItem(
+        id: 'session',
+        title: 'Start your first session',
+        description: 'Ticks itself when you press Start session.',
+        icon: Icons.play_circle_outline_rounded,
+      ),
+      OvermarkChecklistItem(
+        id: 'sessions',
+        title: 'Look through Sessions',
+        description: 'Your history lives on the Sessions tab.',
+        icon: Icons.view_list_outlined,
+        onStart: (BuildContext context) => openSessions(),
+      ),
+      OvermarkChecklistItem(
+        id: 'widgets',
+        title: "See what's new",
+        description: 'Home screen widgets for Android and iOS.',
+        icon: Icons.widgets_outlined,
+        onStart: (BuildContext context) => openWidgets(),
+      ),
+    ];
+  }
+
+  /// 0.5: guides listed by the help button in the Focus header.
+  List<OvermarkLauncherEntry> get guides => <OvermarkLauncherEntry>[
+        OvermarkLauncherEntry(
+          title: 'Tour of Focus',
+          description: 'Search, schedule, and starting a session.',
+          icon: Icons.explore_outlined,
+          // Same id as the first-run showOnce, so it shows as seen.
+          tourId: tourId,
+          steps: steps,
+        ),
+        OvermarkLauncherEntry(
+          title: 'Whisper tips',
+          description: 'Gentle hints that do not block the screen.',
+          icon: Icons.chat_bubble_outline_rounded,
+          steps: <OvermarkStep>[
+            OvermarkStep(
+              anchorKey: searchKey,
+              prepare: _revealTop,
+              title: 'Search',
+              message: 'Find a project, note, or past session.',
+            ),
+            OvermarkStep(
+              anchorKey: scheduleKey,
+              title: 'Schedule',
+              message: 'Tap a block to load it into the timer.',
+            ),
+          ],
+        ),
+        const OvermarkLauncherEntry(
+          title: 'Starting a session',
+          description: 'One step: press Start session.',
+          icon: Icons.play_circle_outline_rounded,
+          steps: <OvermarkStep>[
+            OvermarkStep(
+              anchorId: 'start',
+              title: 'Press Start session',
+              message: 'The tour ends when you tap it.',
+              gate: OvermarkStepGate.action,
+            ),
+          ],
+        ),
+      ];
 
   /// Whisper: light scrim, pointers pass through under the tip.
   Future<void> demoWhisper(BuildContext context) async {

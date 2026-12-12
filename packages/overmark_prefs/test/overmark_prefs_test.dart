@@ -40,4 +40,11 @@ void main() {
     expect(
         await PrefsOvermarkStorage(prefix: 'user1.').hasShown('tour'), isTrue);
   });
+
+  test('forget is reset, for checklists and beacons', () async {
+    final PrefsOvermarkStorage storage = PrefsOvermarkStorage();
+    await storage.markShown('beacon:x');
+    await storage.forget('beacon:x');
+    expect(await storage.hasShown('beacon:x'), isFalse);
+  });
 }

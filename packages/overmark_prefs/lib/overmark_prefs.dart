@@ -14,7 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Remembers shown tours in `shared_preferences`, so `Overmark.showOnce`
 /// runs a tour once per install instead of once per launch.
-class PrefsOvermarkStorage implements OvermarkStorage {
+///
+/// It also implements `OvermarkForgetfulStorage`, so checklists can reset
+/// and beacons can come back.
+class PrefsOvermarkStorage implements OvermarkForgetfulStorage {
   /// Stores each tour under [prefix] followed by its id.
   ///
   /// The default prefix matches the adapter the Overmark example app used
@@ -39,6 +42,9 @@ class PrefsOvermarkStorage implements OvermarkStorage {
   Future<void> reset(String tourId) async {
     await (await SharedPreferences.getInstance()).remove(_key(tourId));
   }
+
+  @override
+  Future<void> forget(String id) => reset(id);
 }
 
 /// Remembers shown announcements in `shared_preferences`.
