@@ -20,7 +20,7 @@ Future<bool> waitForStepReady({
   if (prepare != null) {
     try {
       await prepare(context);
-    } catch (error, _) {
+    } catch (error) {
       assert(() {
         // One line — full stacks look like test failures when a step is skipped.
         debugPrint(

@@ -36,6 +36,9 @@ the user actually taps the highlighted control.
   card entirely with your own widget.
 - **Behaves like a real route.** The system back gesture ends the tour, and the
   call returns a future telling you how it ended.
+- **Works with screen readers.** TalkBack and VoiceOver read each step as it
+  appears, focus stays inside the tour, and the controls reflow at large text
+  sizes.
 - **Keeps up.** The spotlight tracks its anchor through rotation, resize, and
   scrolling, waits for lazy-list items to mount, and docks the card around the
   hole with an optional leader line.
@@ -44,7 +47,7 @@ the user actually taps the highlighted control.
 
 ```yaml
 dependencies:
-  overmark: ^0.2.0
+  overmark: ^0.3.0
 ```
 
 ## Quick start
@@ -237,6 +240,8 @@ labels: const OvermarkLabels(
   previous: 'Kembali',
   skip: 'Lewati',
   done: 'Mengerti',
+  tour: 'Tur panduan',                         // read by screen readers
+  stepProgress: 'Langkah {current} dari {total}', // read with each step
 ),
 ```
 
@@ -323,6 +328,114 @@ OvermarkStep(
 )
 ```
 
+## Announcements
+
+For "what's new" notes that do not point at a widget, show an announcement: a
+sheet that slides up from the bottom and lists a few items.
+
+```dart
+await Overmark.showAnnouncementOnce(
+  context,
+  storage: PrefsAnnouncementStorage(), // your OvermarkAnnouncementStorage
+  announcement: OvermarkAnnouncement(
+    id: 'release_1_4',
+    eyebrow: 'New in 1.4',
+    title: 'Sessions got smarter',
+    message: 'Two small changes to how you plan your day.',
+    items: <OvermarkAnnouncementItem>[
+      OvermarkAnnouncementItem(
+        id: 'pin',
+        title: 'Pin a session',
+        description: 'Keep your favourite block at the top.',
+        icon: Icons.push_pin_outlined,
+      ),
+    ],
+  ),
+);
+```
+
+`showAnnouncement` shows it every time. Announcements and tours never overlap:
+whichever starts second returns `notShown`. Restyle the sheet with
+`OvermarkAnnouncementConfig`.
+
+## Accessibility
+
+Tours work with TalkBack and VoiceOver out of the box:
+
+- Each step is read as one announcement, for example "Step 2 of 5. Start a
+  session. Tap Start to begin." Translate it with
+  `OvermarkLabels.stepProgress`.
+- Back, Skip, and Next are exposed as buttons with a 40px minimum height; the
+  progress dots are hidden because the progress is already read out.
+- While a modal step is showing, the app behind the scrim is hidden from the
+  screen reader. During an action step, and in whisper mode, it stays
+  reachable so the user can press the real control.
+- At large text sizes the controls move onto their own line instead of
+  overflowing the card.
+- Animations already respect the system's reduce-motion setting.
+
+A custom `cardBuilder` card is yours to label; wrap its copy in
+`Semantics(liveRegion: true, ...)` to keep the announcement.
+
+## Analytics events
+
+Overmark sends nothing anywhere. Pass `onEvent` to learn where users drop off
+and forward the events to your own analytics:
+
+```dart
+await Overmark.showOnce(
+  context,
+  tourId: 'home_tour_v1',
+  onEvent: (OvermarkEvent event) {
+    analytics.log('tour_${event.type.name}', <String, Object?>{
+      'tour': event.tourId,
+      'step': event.stepId ?? event.stepIndex,
+      'outcome': event.outcome?.name,
+      'ms': event.elapsed?.inMilliseconds,
+    });
+  },
+  steps: <OvermarkStep>[
+    OvermarkStep(id: 'search', anchorKey: searchKey, title: 'Search'),
+    OvermarkStep(id: 'start', anchorKey: startKey, title: 'Start',
+        gate: OvermarkStepGate.action),
+  ],
+);
+```
+
+| Event | When | Useful fields |
+| --- | --- | --- |
+| `tourStarted` | The tour is pushed | `stepIndex`, `stepCount` |
+| `stepShown` | A step's spotlight lands | `stepIndex`, `stepId` |
+| `stepUnavailable` | A step is passed over because its anchor never appeared | `stepIndex`, `stepId` |
+| `actionCompleted` | The user completes an action gate | `elapsed` on that step |
+| `tourEnded` | The tour closes, however it closes | `outcome`, `elapsed` for the tour, last `stepIndex` |
+
+Give steps an `id` so your numbers stay comparable when you add or reorder
+steps.
+
+`onEvent` is an observer: if it throws, the error is reported through
+`FlutterError.reportError` and the tour carries on.
+
+## Testing your tours
+
+The default card's controls carry keys from `OvermarkKeys`, so widget tests
+do not depend on label text:
+
+```dart
+final Future<OvermarkOutcome> tour = Overmark.show(context, steps: steps);
+await tester.pumpAndSettle();
+
+await tester.tap(find.byKey(OvermarkKeys.next));
+await tester.pumpAndSettle();
+await tester.tap(find.byKey(OvermarkKeys.next)); // "Got it" on the last step
+await tester.pumpAndSettle();
+
+expect(await tour, OvermarkOutcome.completed);
+```
+
+`OvermarkKeys.previous`, `OvermarkKeys.skip`, and `OvermarkKeys.card` are there
+too. To skip the taps, drive the tour with an `OvermarkController`.
+
 ## Driving the tour yourself
 
 ```dart
@@ -337,25 +450,50 @@ controller.skip();
 controller.finish();
 ```
 
-Callbacks are available too: `onStepChanged`, `onSkip`, and `onFinish`.
+Callbacks are available too: `onStepChanged`, `onSkip`, `onFinish`, and
+`onEvent`.
+
+## One at a time
+
+Only one tour or announcement shows at once. A call made while another is
+showing, or while another is still waiting for its first anchor, returns
+`OvermarkOutcome.notShown` (or `OvermarkAnnouncementOutcome.notShown`), and
+`showOnce` leaves that tour unmarked so it can run later. Check
+`Overmark.isShowing` if you need to know before calling.
 
 ## Version support
 
 | | |
 | --- | --- |
-| Dart | `>=3.4.0 <4.0.0` |
-| Flutter | `>=3.22.0` |
+| Dart | `>=3.6.0 <4.0.0` |
+| Flutter | `>=3.27.0` |
 | Package platforms | Android, iOS, web, macOS, Windows, Linux |
 
-Pure Dart and Flutter widget tests run in CI on the oldest supported Flutter and
-on current stable.
+Widget tests run in CI on the oldest supported Flutter, on current stable, and
+on beta as an early warning.
+
+Flutter 3.47 moved Material into `package:material_ui`. Overmark 0.x keeps
+using the framework's Material library so it still runs on older Flutter; 1.0
+will make the move and raise the minimum to Flutter 3.47.
 
 ## Example
 
-A runnable demo lives in [`example/`](example) (**Still** — a focus timer):
-first-run tour with an action step, lab demos for whisper / action / mark
-policies, a Sessions tab for lazy-list + `prepare`, light/dark toggle, and a
-`shared_preferences` storage adapter. The GIFs above were recorded from that app.
+A runnable demo lives in [`example/`](example) (**Still** — a focus timer).
+The GIFs above were recorded from that app. It shows:
+
+- A first-run tour with an action step (`showOnce` with a
+  `shared_preferences` storage adapter).
+- Lab demos for whisper mode, action steps, a custom dark card, no leader
+  line, a locked back gesture, and the `onComplete` / `onAction` mark
+  policies.
+- **Events**: runs the full tour with `onEvent` and then lists every event it
+  reported.
+- **Labels**: a tour in Indonesian, including the step announcement screen
+  readers hear (`OvermarkLabels.tour` and `stepProgress`).
+- An announcement sheet ("Widgets are ready" on the You tab).
+- A Sessions tab for lazy lists with `prepare` and scroll-follow.
+- [`example/test/tour_keys_test.dart`](example/test/tour_keys_test.dart):
+  a widget test that drives a tour with `OvermarkKeys` and checks its events.
 
 ```sh
 cd example
@@ -364,9 +502,11 @@ flutter run
 
 ## Looking ahead
 
-Proposed feature **packages** (not shipped) live in [`doc/PACKAGES.md`](doc/PACKAGES.md):
-DX, Bubble, Beacon, Sopan, Tangan, and Rapi. Each is a full story, not a
-loose list of APIs.
+The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 0.4 trims the API
+(`OvermarkScope`, id-based anchors, one queue for tours and announcements),
+0.5 adds help that stays after day one (beacons, an onboarding checklist, a
+tour launcher), 0.6 adds What's New and conditional steps, and 1.0 freezes the
+API.
 
 ## License
 

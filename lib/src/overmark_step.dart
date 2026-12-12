@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'overmark_event.dart';
+
 /// The shape of the spotlight cut-out drawn around a step's anchor.
 enum OvermarkShape {
   /// A rounded rectangle following the anchor's bounds.
@@ -134,6 +136,7 @@ class OvermarkStep {
   /// At least one of [title], [message], or [cardBuilder] must be provided.
   const OvermarkStep({
     required this.anchorKey,
+    this.id,
     this.title,
     this.message,
     this.shape,
@@ -151,6 +154,12 @@ class OvermarkStep {
 
   /// Key attached to the widget this step highlights.
   final GlobalKey anchorKey;
+
+  /// Optional stable name for this step, reported in [OvermarkEvent.stepId].
+  ///
+  /// Indexes shift when steps are added or removed; an id keeps analytics
+  /// comparable across versions of a tour.
+  final String? id;
 
   /// Headline shown on the default card.
   final String? title;

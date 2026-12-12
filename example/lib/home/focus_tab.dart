@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../data/schedule_blocks.dart';
@@ -24,6 +26,7 @@ class FocusTab extends StatelessWidget {
     required this.activeBlock,
     required this.lastOutcome,
     required this.searchKey,
+    required this.scrollController,
     required this.scheduleKey,
     required this.startKey,
     required this.onCtaTapDown,
@@ -38,6 +41,8 @@ class FocusTab extends StatelessWidget {
     required this.onMarkAction,
     required this.onCustom,
     required this.onWhisper,
+    required this.onEvents,
+    required this.onLabels,
     required this.onOpenWidgets,
     super.key,
   });
@@ -52,6 +57,9 @@ class FocusTab extends StatelessWidget {
   final int activeBlock;
   final String lastOutcome;
   final GlobalKey searchKey;
+
+  /// Lets the lab tours scroll back up to anchors above the fold.
+  final ScrollController scrollController;
   final GlobalKey scheduleKey;
   final GlobalKey startKey;
   final VoidCallback onCtaTapDown;
@@ -66,6 +74,8 @@ class FocusTab extends StatelessWidget {
   final VoidCallback onMarkAction;
   final VoidCallback onCustom;
   final VoidCallback onWhisper;
+  final VoidCallback onEvents;
+  final VoidCallback onLabels;
   final VoidCallback onOpenWidgets;
 
   @override
@@ -99,6 +109,7 @@ class FocusTab extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
+              controller: scrollController,
               padding: EdgeInsets.fromLTRB(24, 32, 24, bottomInset),
               children: <Widget>[
                 FadeSlide(
@@ -280,6 +291,8 @@ class FocusTab extends StatelessWidget {
                     onMarkAction: onMarkAction,
                     onCustom: onCustom,
                     onWhisper: onWhisper,
+                    onEvents: onEvents,
+                    onLabels: onLabels,
                   ),
                 ),
               ],

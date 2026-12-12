@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:ui';
 
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:overmark/overmark.dart';
@@ -103,8 +105,7 @@ class _PreferencesTabState extends State<PreferencesTab>
         OvermarkStep(
           anchorKey: _profileKey,
           title: 'This is you',
-          message:
-              'Profile, session defaults, and how Still coaches you.',
+          message: 'Profile, session defaults, and how Still coaches you.',
         ),
         OvermarkStep(
           anchorKey: _tipsKey,
@@ -156,8 +157,7 @@ class _PreferencesTabState extends State<PreferencesTab>
         OvermarkStep(
           anchorKey: _styleKey,
           title: 'Whisper by default',
-          message:
-              'Soft tips won’t freeze the screen. Switch to Focused for a '
+          message: 'Soft tips won’t freeze the screen. Switch to Focused for a '
               'fuller spotlight.',
         ),
       ],
@@ -597,7 +597,12 @@ class _ToggleRow extends StatelessWidget {
             value: value,
             onChanged: onChanged,
             activeTrackColor: colors.primary.withAlpha(160),
-            activeThumbColor: colors.primary,
+            // thumbColor rather than activeThumbColor, which needs a newer
+            // Flutter than the 3.27 this example supports.
+            thumbColor: WidgetStateProperty.resolveWith(
+              (Set<WidgetState> states) =>
+                  states.contains(WidgetState.selected) ? colors.primary : null,
+            ),
           ),
         ],
       ),
@@ -700,9 +705,8 @@ class _SegmentChipState extends State<_SegmentChip> {
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return GestureDetector(
-      onTapDown: widget.onTap == null
-          ? null
-          : (_) => setState(() => _pressed = true),
+      onTapDown:
+          widget.onTap == null ? null : (_) => setState(() => _pressed = true),
       onTapUp: widget.onTap == null
           ? null
           : (_) {
@@ -712,14 +716,11 @@ class _SegmentChipState extends State<_SegmentChip> {
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
         scale: _pressed ? 0.97 : 1,
-        duration: reduceMotion
-            ? Duration.zero
-            : pressScaleDuration(_pressed),
+        duration: reduceMotion ? Duration.zero : pressScaleDuration(_pressed),
         curve: easeOut,
         child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
           curve: easeOut,
           padding: const EdgeInsets.symmetric(vertical: 10),
           alignment: Alignment.center,
@@ -860,9 +861,7 @@ class _RoundIconButtonState extends State<_RoundIconButton> {
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
         scale: _pressed ? 0.92 : 1,
-        duration: reduceMotion
-            ? Duration.zero
-            : pressScaleDuration(_pressed),
+        duration: reduceMotion ? Duration.zero : pressScaleDuration(_pressed),
         curve: easeOut,
         child: SizedBox(
           width: 44,
@@ -917,9 +916,8 @@ class _ActionRowState extends State<_ActionRow> {
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return GestureDetector(
-      onTapDown: !widget.enabled
-          ? null
-          : (_) => setState(() => _pressed = true),
+      onTapDown:
+          !widget.enabled ? null : (_) => setState(() => _pressed = true),
       onTapUp: !widget.enabled
           ? null
           : (_) {
@@ -929,9 +927,7 @@ class _ActionRowState extends State<_ActionRow> {
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
         scale: _pressed ? 0.985 : 1,
-        duration: reduceMotion
-            ? Duration.zero
-            : pressScaleDuration(_pressed),
+        duration: reduceMotion ? Duration.zero : pressScaleDuration(_pressed),
         curve: easeOut,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),

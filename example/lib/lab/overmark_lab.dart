@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -18,6 +20,8 @@ class OvermarkLab extends StatefulWidget {
     required this.onMarkAction,
     required this.onCustom,
     required this.onWhisper,
+    required this.onEvents,
+    required this.onLabels,
     super.key,
   });
 
@@ -30,6 +34,8 @@ class OvermarkLab extends StatefulWidget {
   final VoidCallback onMarkAction;
   final VoidCallback onCustom;
   final VoidCallback onWhisper;
+  final VoidCallback onEvents;
+  final VoidCallback onLabels;
 
   @override
   State<OvermarkLab> createState() => _OvermarkLabState();
@@ -159,6 +165,22 @@ class _OvermarkLabState extends State<OvermarkLab> {
                                   label: 'Lock back',
                                   hint: 'Gesture blocked',
                                   onTap: widget.onLockBack,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            LabSection(
+                              label: 'New in 0.3',
+                              children: <Widget>[
+                                LabTile(
+                                  label: 'Events',
+                                  hint: 'onEvent log',
+                                  onTap: widget.onEvents,
+                                ),
+                                LabTile(
+                                  label: 'Labels',
+                                  hint: 'Bahasa + a11y',
+                                  onTap: widget.onLabels,
                                 ),
                               ],
                             ),

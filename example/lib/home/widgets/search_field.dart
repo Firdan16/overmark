@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 class SearchField extends StatelessWidget {

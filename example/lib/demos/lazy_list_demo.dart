@@ -1,3 +1,5 @@
+// Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:overmark/overmark.dart';
@@ -95,9 +97,7 @@ class _LazyListDemoPageState extends State<LazyListDemoPage> {
 
     // Tiny alignment correction only — never a second animated scroll.
     final BuildContext? targetContext = key.currentContext;
-    if (targetContext != null &&
-        targetContext.mounted &&
-        !_isKeyVisible(key)) {
+    if (targetContext != null && targetContext.mounted && !_isKeyVisible(key)) {
       await Scrollable.ensureVisible(
         targetContext,
         alignment: 0.35,
@@ -147,8 +147,7 @@ class _LazyListDemoPageState extends State<LazyListDemoPage> {
         OvermarkStep(
           anchorKey: _focusKey,
           title: 'Deep focus block',
-          message:
-              'This session sits further down the list. Overmark scrolls '
+          message: 'This session sits further down the list. Overmark scrolls '
               'until the row is ready, then lights it up.',
           prepare: (BuildContext context) =>
               _scrollToRow(_focusIndex, _focusKey),
@@ -185,9 +184,8 @@ class _LazyListDemoPageState extends State<LazyListDemoPage> {
     final ColorScheme colors = Theme.of(context).colorScheme;
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final double navClearance = widget.embedded
-        ? GlassNavMetrics.contentBottomInset(context)
-        : 32;
+    final double navClearance =
+        widget.embedded ? GlassNavMetrics.contentBottomInset(context) : 32;
 
     final Widget body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -336,14 +334,11 @@ class _FindSessionButtonState extends State<_FindSessionButton> {
       onTapCancel: () => setState(() => _pressed = false),
       child: AnimatedScale(
         scale: _pressed ? 0.98 : 1,
-        duration: reduceMotion
-            ? Duration.zero
-            : pressScaleDuration(_pressed),
+        duration: reduceMotion ? Duration.zero : pressScaleDuration(_pressed),
         curve: _pressed ? Curves.easeOut : easeOut,
         child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
           curve: easeOut,
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -356,9 +351,8 @@ class _FindSessionButtonState extends State<_FindSessionButton> {
               Icon(
                 Icons.my_location_outlined,
                 size: 18,
-                color: busy
-                    ? colors.onSurface.withAlpha(140)
-                    : colors.onPrimary,
+                color:
+                    busy ? colors.onSurface.withAlpha(140) : colors.onPrimary,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -524,9 +518,8 @@ class _PinButtonState extends State<_PinButton> {
             reduceMotion ? Duration.zero : const Duration(milliseconds: 110),
         curve: easeOut,
         child: AnimatedContainer(
-          duration: reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 180),
+          duration:
+              reduceMotion ? Duration.zero : const Duration(milliseconds: 180),
           curve: easeOut,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(

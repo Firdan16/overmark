@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'flutter_material.dart';
 
 import 'overmark_announcement.dart';
 import 'overmark_announcement_config.dart';

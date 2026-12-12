@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'flutter_material.dart';
 
 import 'overmark_config.dart';
 import 'overmark_controller.dart';
+import 'overmark_event.dart';
 import 'overmark_outcome.dart';
 import 'overmark_step.dart';
 import 'overmark_theme.dart';
@@ -25,8 +26,12 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
     this.onSkip,
     this.onFinish,
     this.onActionCompleted,
+    this.onEvent,
+    this.tourId,
     super.settings,
-  });
+  }) : _blockSemantics = ValueNotifier<bool>(
+          config.pointerMode != OvermarkPointerMode.whisper,
+        );
 
   /// Steps to walk through.
   final List<OvermarkStep> steps;
@@ -61,6 +66,15 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
   /// Called the first time an action gate is completed.
   final VoidCallback? onActionCompleted;
 
+  /// Receives step-level [OvermarkEvent]s.
+  final OvermarkEventCallback? onEvent;
+
+  /// Id reported on events when the tour was started with `showOnce`.
+  final String? tourId;
+
+  /// Whether the routes below are hidden from screen readers.
+  final ValueNotifier<bool> _blockSemantics;
+
   // The overlay paints its own scrim and owns hit testing (including the
   // pass-through hole for action steps), so the route barrier must not absorb
   // pointers — otherwise taps never reach widgets under the tour.
@@ -75,7 +89,22 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
 
   @override
   Widget buildModalBarrier() {
-    return const SizedBox.shrink();
+    // No visual barrier, but screen readers must not wander behind the scrim.
+    // The overlay lifts the block in whisper mode and during action steps so
+    // the real control stays reachable.
+    return ValueListenableBuilder<bool>(
+      valueListenable: _blockSemantics,
+      builder: (BuildContext context, bool block, Widget? child) {
+        return BlockSemantics(blocking: block, child: child);
+      },
+      child: const SizedBox.shrink(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _blockSemantics.dispose();
+    super.dispose();
   }
 
   @override
@@ -98,6 +127,11 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
       onSkip: onSkip,
       onFinish: onFinish,
       onActionCompleted: onActionCompleted,
+      onEvent: onEvent,
+      tourId: tourId,
+      onBlockSemanticsChanged: (bool block) {
+        _blockSemantics.value = block;
+      },
       onClose: (OvermarkOutcome outcome) {
         if (isActive) navigator?.pop(outcome);
       },

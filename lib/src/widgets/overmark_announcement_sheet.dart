@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../flutter_material.dart';
 
 import '../overmark_announcement.dart';
 import '../overmark_announcement_config.dart';
@@ -46,7 +46,8 @@ class OvermarkAnnouncementSheet extends StatelessWidget {
             ),
             clipBehavior: Clip.antiAlias,
             child: Padding(
-              padding: config.padding.copyWith(bottom: config.padding.bottom + bottom),
+              padding: config.padding
+                  .copyWith(bottom: config.padding.bottom + bottom),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
@@ -57,7 +58,8 @@ class OvermarkAnnouncementSheet extends StatelessWidget {
                         width: 36,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.onSurfaceVariant.withAlpha(110),
+                          color:
+                              theme.colorScheme.onSurfaceVariant.withAlpha(110),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -67,7 +69,8 @@ class OvermarkAnnouncementSheet extends StatelessWidget {
                       shrinkWrap: true,
                       physics: const ClampingScrollPhysics(),
                       slivers: <Widget>[
-                        SliverToBoxAdapter(child: _Header(announcement: announcement)),
+                        SliverToBoxAdapter(
+                            child: _Header(announcement: announcement)),
                         SliverPadding(
                           padding: const EdgeInsets.only(top: 20),
                           sliver: SliverList(
