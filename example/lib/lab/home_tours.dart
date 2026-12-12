@@ -2,9 +2,9 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:overmark/overmark.dart';
+import 'package:overmark_prefs/overmark_prefs.dart';
 
 import '../shell/glass_nav_bar.dart';
-import '../storage/prefs_overmark_storage.dart';
 import 'event_log_sheet.dart';
 
 /// All home-shell Overmark.show / showOnce runners.
@@ -349,6 +349,97 @@ class HomeTourDemos {
         ],
       ),
     );
+  }
+
+  /// 0.4: steps name their targets with [OvermarkAnchor] ids instead of
+  /// GlobalKeys, and tapping the anchor finishes the action step by itself.
+  Future<void> demoAnchors(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        // No controller: nothing in the app calls completeAction for this
+        // tour. The OvermarkAnchor around Start session does it.
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorId: 'widgets',
+            id: 'widgets',
+            prepare: _revealTop,
+            title: 'Named anchors',
+            message: "Wrap a widget in OvermarkAnchor(id: 'widgets') and "
+                "point a step at anchorId: 'widgets'. No GlobalKey to pass "
+                'around.',
+          ),
+          const OvermarkStep(
+            anchorId: 'start',
+            id: 'start',
+            title: 'Tap Start session',
+            message: 'This action step ends when the anchor is tapped. The '
+                'app does not call completeAction.',
+            gate: OvermarkStepGate.action,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 0.4: three requests at once. The scope in app.dart queues them, and
+  /// priority decides who goes next.
+  Future<void> demoQueue(BuildContext context) async {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'Three requests at once: tour A, a low-priority announcement, '
+          'then tour B with priority 10. Watch the order.',
+        ),
+        duration: const Duration(seconds: 3),
+        margin: GlassNavMetrics.snackBarMargin(context),
+      ),
+    );
+    final Future<OvermarkOutcome> a = Overmark.show(
+      context,
+      steps: <OvermarkStep>[
+        const OvermarkStep(
+          anchorId: 'recent',
+          title: 'A: first in',
+          message: 'Took the free slot, so it shows now. B and the '
+              'announcement are waiting.',
+        ),
+      ],
+    );
+    final Future<OvermarkAnnouncementOutcome> note = Overmark.showAnnouncement(
+      context,
+      priority: -1,
+      announcement: OvermarkAnnouncement(
+        id: 'queue-demo',
+        eyebrow: 'Queued',
+        title: 'Last in line',
+        message: 'Priority -1, so it waited for both tours.',
+        items: const <OvermarkAnnouncementItem>[
+          OvermarkAnnouncementItem(
+            id: 'queue',
+            title: 'Nothing was lost',
+            description: 'With OvermarkWhenBusy.queue a busy call waits '
+                'instead of returning notShown.',
+            icon: Icons.low_priority_rounded,
+          ),
+        ],
+      ),
+    );
+    final Future<OvermarkOutcome> b = Overmark.show(
+      context,
+      priority: 10,
+      steps: <OvermarkStep>[
+        const OvermarkStep(
+          anchorId: 'recent',
+          title: 'B: priority 10',
+          message: 'Asked for after the announcement, but its higher '
+              'priority moved it ahead.',
+        ),
+      ],
+    );
+    onOutcome(await a);
+    onOutcome(await b);
+    await note;
   }
 
   /// Whisper: light scrim, pointers pass through under the tip.

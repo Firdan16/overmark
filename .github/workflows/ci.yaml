@@ -41,6 +41,7 @@ jobs:
         run: |
           flutter pub get
           flutter pub get --directory example
+          flutter pub get --directory packages/overmark_prefs
 
       # The formatter's output shifts between SDK releases, so only the
       # stable leg enforces it.
@@ -52,7 +53,10 @@ jobs:
         run: flutter analyze
 
       - name: Test
-        run: flutter test
+        run: |
+          flutter test
+          (cd example && flutter test)
+          (cd packages/overmark_prefs && flutter test)
 
       - name: Validate the package for publishing
         if: matrix.label == 'flutter stable'

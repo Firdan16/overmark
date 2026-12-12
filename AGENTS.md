@@ -12,15 +12,24 @@ external service — it is a pure client-side Flutter library.
   non-login shell, either source `~/.bashrc` or call the binaries by full path
   (`$HOME/flutter/bin/flutter`). The SDK bundles Dart.
 - The update script runs `flutter pub get` for the root package and the `example/`
-  app; no other install steps are needed.
+  app. Also run it in `packages/overmark_prefs` (the optional
+  shared_preferences companion package).
 
 ### Lint / test / build (standard commands, see `.github/workflows/ci.yaml`)
 - Analyze: `flutter analyze` (run from repo root; currently clean).
 - Test: `flutter test` (run from repo root; the widget suite is headless — no
   device or display needed).
 - Package validation: `flutter pub publish --dry-run`.
+- Tests also live in `example/test` and `packages/overmark_prefs/test`; CI runs
+  all three.
 
 ### Non-obvious caveats
+- **`packages/overmark_prefs`** depends on `overmark` from pub.dev and uses
+  `pubspec_overrides.yaml` to build against this repo; the example uses a
+  `dependency_overrides` entry for the same reason. Publish `overmark` before
+  `overmark_prefs`; its own `publish --dry-run` fails until the matching
+  `overmark` version is on pub.dev. `.pubignore` keeps `packages/` out of the
+  `overmark` archive.
 - **Supported range:** Flutter 3.27 / Dart 3.6 and newer. CI runs analyze and
   tests on 3.27.0, stable, and beta (beta may fail without blocking).
 - **Formatting is checked on stable only**, because the formatter's output

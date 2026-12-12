@@ -3,14 +3,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:overmark/overmark.dart';
+import 'package:overmark_prefs/overmark_prefs.dart';
 
 import '../demos/lazy_list_demo.dart';
 import '../home/focus_tab.dart';
 import '../home/preferences_tab.dart';
 import '../lab/home_tours.dart';
 import '../lab/widget_announcement_demo.dart';
-import '../storage/prefs_announcement_storage.dart';
-import '../storage/prefs_overmark_storage.dart';
 import '../theme/still_motion.dart';
 import 'glass_nav_bar.dart';
 import 'still_atmosphere.dart';
@@ -25,9 +24,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
+  // Same keys as the OvermarkScope's storage in app.dart; kept here so the
+  // lab can reset flags.
   final PrefsOvermarkStorage _storage = PrefsOvermarkStorage();
-  final PrefsAnnouncementStorage _announcementStorage =
-      PrefsAnnouncementStorage();
   final OvermarkController _tourController = OvermarkController();
   bool _announcementScheduled = false;
   final GlobalKey _searchKey = GlobalKey();
@@ -91,17 +90,17 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   Future<void> _showWidgetAnnouncementOnce() async {
-    if (_announcementScheduled || !mounted || Overmark.isShowing) return;
+    if (_announcementScheduled || !mounted) return;
     _announcementScheduled = true;
+    // Storage comes from the OvermarkScope in app.dart.
     await Overmark.showAnnouncementOnce(
       context,
       announcement: buildWidgetAnnouncement(),
-      storage: _announcementStorage,
     );
   }
 
   Future<void> _openWidgetAnnouncement() async {
-    if (!mounted || Overmark.isShowing) return;
+    if (!mounted) return;
     await Overmark.showAnnouncement(
       context,
       announcement: buildWidgetAnnouncement(),
@@ -203,6 +202,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   onWhisper: () => _tours.demoWhisper(context),
                   onEvents: () => _tours.demoEvents(context),
                   onLabels: () => _tours.demoLabels(context),
+                  onAnchors: () => _tours.demoAnchors(context),
+                  onQueue: () => _tours.demoQueue(context),
                   onOpenWidgets: _openWidgetAnnouncement,
                 ),
                 const LazyListDemoPage(embedded: true),

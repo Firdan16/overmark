@@ -8,3 +8,6 @@ doc/*.gif
 /coverage/
 /pubspec.lock
 example/pubspec.lock
+
+# The companion packages publish on their own.
+packages/

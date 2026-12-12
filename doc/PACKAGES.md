@@ -16,7 +16,7 @@ flowchart LR
   r06 --> r10["1.0 Stabil"]
 ```
 
-## 0.3 Kokoh — versi ini
+## 0.3 Kokoh — selesai
 
 Tur yang bisa diikuti screen reader, event yang bisa diukur, dan bersih di
 Flutter terbaru. Detail di [CHANGELOG](../CHANGELOG.md).
@@ -32,19 +32,22 @@ Flutter terbaru. Detail di [CHANGELOG](../CHANGELOG.md).
 Belum selesai dari rencana 0.3: teks kartu yang sempat kosong di web belum
 bisa direproduksi di Chromium headless, jadi belum ada perbaikan.
 
-## 0.4 Ringkas — target Apr 2027
+## 0.4 Ringkas — versi ini
 
 Kode tur lebih pendek. (Dulu paket **DX**.)
 
-- `OvermarkScope` di root untuk theme, label, dan storage default.
+- `OvermarkScope` di root untuk theme, label, config, dan storage default.
 - `OvermarkAnchor(id: 'start')` sebagai alternatif `GlobalKey`; action gate
   selesai otomatis saat anchor diketuk.
-- Satu koordinator untuk tur dan announcement: yang kedua antri dengan
-  prioritas, tidak hilang sebagai `notShown`.
+- Satu slot untuk tur dan announcement. Dengan
+  `whenBusy: OvermarkWhenBusy.queue`, yang kedua antri dengan prioritas dan
+  tidak hilang sebagai `notShown`. Default tetap `skip` supaya perilaku 0.3
+  tidak berubah diam-diam.
 - Paket pendamping opsional `overmark_prefs` (inti tetap zero dependency).
 - Peringatan di debug kalau tur lebih dari 5 langkah.
 
-Gerbang: Quick start di README sekitar 15 baris; API lama tetap jalan.
+Gerbang: Quick start di README sekitar 15 baris; API lama tetap jalan
+(satu-satunya perubahan sumber: `anchorKey` sekarang nullable).
 
 ## 0.5 Bantuan menetap — target Jun 2027
 

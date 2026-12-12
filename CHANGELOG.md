@@ -1,3 +1,40 @@
+## 0.4.0
+
+Ringkas: shorter tour code. Tours written for 0.3 keep working; see the one
+rare source change at the end.
+
+- **`OvermarkAnchor(id: ...)`** marks a widget as a tour target, and
+  `OvermarkStep(anchorId: ...)` / `OvermarkFocus(anchorId: ...)` point at it,
+  so there is no `GlobalKey` to pass around. On an action step, tapping the
+  anchor completes the step by itself (drags and scrolls do not count); opt out
+  with `completesAction: false`.
+- **`OvermarkScope`** sets app-wide defaults for theme, labels, config,
+  storage, announcement config and storage, and busy behaviour. Values passed
+  to a call still win.
+- **Queue**: `whenBusy: OvermarkWhenBusy.queue` (per call or on the scope)
+  makes a tour or announcement asked for while another is showing wait its
+  turn instead of returning `notShown`; `priority` orders the line.
+  `Overmark.isBusy`, `queueLength`, and `clearQueue()` are new. The default
+  is still `skip`.
+- Tours and announcements now hold one shared slot from the moment they are
+  called, including while waiting for the first anchor. A second `showOnce` or
+  `showAnnouncementOnce` for the same id while the first is queued or showing
+  returns `notShown`, and a queued `showOnce` re-checks its storage when its
+  turn comes.
+- **`overmark_prefs`**, a new optional package in `packages/overmark_prefs`:
+  `PrefsOvermarkStorage` and `PrefsOvermarkAnnouncementStorage` backed by
+  `shared_preferences`, with `reset` and a key prefix. Overmark itself still
+  has no dependencies.
+- Debug builds print a reminder when a tour has more than five steps.
+- Example: `OvermarkScope` with `overmark_prefs` and a queue in `app.dart`;
+  new Anchor ids and Queue lab demos; a widget test in the 0.4 style.
+- **Source change**: `OvermarkStep.anchorKey` and `OvermarkFocus.anchorKey`
+  are now nullable, because a step may name an `anchorId` instead. Creating
+  steps is unchanged; code that *reads* `step.anchorKey` (for example in a
+  `cardBuilder`) should use `step.anchorContext` instead. The `theme`,
+  `labels`, and `config` parameters of `show` and `showOnce` are now nullable
+  so the scope can fill them in; passing them works as before.
+
 ## 0.3.0
 
 Kokoh: tours that screen readers can follow, events you can measure, and a

@@ -1,6 +1,7 @@
 // Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:overmark/overmark.dart';
 
 import '../data/schedule_blocks.dart';
 import '../lab/overmark_lab.dart';
@@ -43,6 +44,8 @@ class FocusTab extends StatelessWidget {
     required this.onWhisper,
     required this.onEvents,
     required this.onLabels,
+    required this.onAnchors,
+    required this.onQueue,
     required this.onOpenWidgets,
     super.key,
   });
@@ -76,6 +79,8 @@ class FocusTab extends StatelessWidget {
   final VoidCallback onWhisper;
   final VoidCallback onEvents;
   final VoidCallback onLabels;
+  final VoidCallback onAnchors;
+  final VoidCallback onQueue;
   final VoidCallback onOpenWidgets;
 
   @override
@@ -163,14 +168,19 @@ class FocusTab extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 26),
-                      StartButton(
-                        key: startKey,
-                        running: running,
-                        pressed: ctaPressed,
-                        reduceMotion: reduceMotion,
-                        onTapDown: onCtaTapDown,
-                        onTapUp: onCtaTapUp,
-                        onTapCancel: onCtaTapCancel,
+                      // Named anchor for the 0.4 demos; the GlobalKey still
+                      // serves the original tours.
+                      OvermarkAnchor(
+                        id: 'start',
+                        child: StartButton(
+                          key: startKey,
+                          running: running,
+                          pressed: ctaPressed,
+                          reduceMotion: reduceMotion,
+                          onTapDown: onCtaTapDown,
+                          onTapUp: onCtaTapUp,
+                          onTapCancel: onCtaTapCancel,
+                        ),
                       ),
                     ],
                   ),
@@ -247,8 +257,11 @@ class FocusTab extends StatelessWidget {
                   animation: reduceMotion
                       ? const AlwaysStoppedAnimation<double>(1)
                       : stagger(0.34, 0.62),
-                  child: WidgetAnnouncementLauncher(
-                    onPressed: onOpenWidgets,
+                  child: OvermarkAnchor(
+                    id: 'widgets',
+                    child: WidgetAnnouncementLauncher(
+                      onPressed: onOpenWidgets,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 40),
@@ -259,7 +272,10 @@ class FocusTab extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text('Recent', style: text.titleMedium),
+                      OvermarkAnchor(
+                        id: 'recent',
+                        child: Text('Recent', style: text.titleMedium),
+                      ),
                       const SizedBox(height: 6),
                       const RecentRow(
                         title: 'Write RFC outline',
@@ -293,6 +309,8 @@ class FocusTab extends StatelessWidget {
                     onWhisper: onWhisper,
                     onEvents: onEvents,
                     onLabels: onLabels,
+                    onAnchors: onAnchors,
+                    onQueue: onQueue,
                   ),
                 ),
               ],

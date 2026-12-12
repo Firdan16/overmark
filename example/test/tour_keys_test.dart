@@ -58,4 +58,49 @@ void main() {
     expect(describeEvent(events.last), startsWith('step 2/2 (start)'));
     expect(describeEvent(events.last), contains('outcome: completed'));
   });
+
+  testWidgets('0.4 style: scope defaults and anchor ids', (
+    WidgetTester tester,
+  ) async {
+    final InMemoryOvermarkStorage storage = InMemoryOvermarkStorage();
+    var started = 0;
+    await tester.pumpWidget(
+      OvermarkScope(
+        storage: storage,
+        labels: const OvermarkLabels(done: 'Selesai'),
+        child: MaterialApp(
+          home: Scaffold(
+            body: OvermarkAnchor(
+              id: 'start',
+              child: TextButton(
+                onPressed: () => started++,
+                child: const Text('Start'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final Future<OvermarkOutcome> tour = Overmark.showOnce(
+      tester.element(find.byType(Scaffold)),
+      tourId: 'first_run',
+      steps: const <OvermarkStep>[
+        OvermarkStep(
+          anchorId: 'start',
+          title: 'Start here',
+          gate: OvermarkStepGate.action,
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+
+    // No completeAction call anywhere: tapping the anchor ends the step.
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+
+    expect(await tour, OvermarkOutcome.completed);
+    expect(started, 1);
+    expect(await storage.hasShown('first_run'), isTrue);
+  });
 }
