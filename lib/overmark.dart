@@ -35,4 +35,5 @@ export 'src/overmark_scope.dart';
 export 'src/overmark_step.dart';
 export 'src/overmark_storage.dart';
 export 'src/overmark_theme.dart';
+export 'src/overmark_whats_new.dart';
 export 'src/widgets/overmark_card.dart';

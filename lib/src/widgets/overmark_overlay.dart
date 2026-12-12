@@ -28,6 +28,7 @@ class OvermarkOverlay extends StatefulWidget {
   const OvermarkOverlay({
     required this.steps,
     required this.initialIndex,
+    this.lowestIndex = 0,
     required this.theme,
     required this.labels,
     required this.config,
@@ -40,6 +41,7 @@ class OvermarkOverlay extends StatefulWidget {
     this.onEvent,
     this.tourId,
     this.onBlockSemanticsChanged,
+    this.onNavigate,
     super.key,
   });
 
@@ -48,6 +50,9 @@ class OvermarkOverlay extends StatefulWidget {
 
   /// Index of the first ready step.
   final int initialIndex;
+
+  /// The lowest step Back can reach in this route.
+  final int lowestIndex;
 
   /// Unresolved visual configuration; resolved against the ambient theme.
   final OvermarkTheme theme;
@@ -86,6 +91,11 @@ class OvermarkOverlay extends StatefulWidget {
   /// screen readers. False in whisper mode and while an action step waits,
   /// so the real control stays reachable.
   final ValueChanged<bool>? onBlockSemanticsChanged;
+
+  /// Called instead of showing a step that opens another page
+  /// ([OvermarkStep.navigate]); the route closes and the tour continues in a
+  /// new one.
+  final ValueChanged<int>? onNavigate;
 
   @override
   State<OvermarkOverlay> createState() => _OvermarkOverlayState();
@@ -165,6 +175,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
   @override
   void dispose() {
     _closed = true;
+    _unwatchInput();
     OvermarkAnchorRegistry.instance.removeTapListener(_onAnchorTapped);
     WidgetsBinding.instance.removeObserver(this);
     _pulse?.dispose();
@@ -214,10 +225,20 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
 
   bool get _isAwaitingAction {
     final step = widget.steps[_index];
-    return step.gate == OvermarkStepGate.action &&
+    return step.gate != OvermarkStepGate.none &&
         _actionArmed &&
         !_actionCompleted;
   }
+
+  /// Whether Back can leave the current step: not below [lowestIndex], and
+  /// not from a step that opened its page (the earlier steps are on the page
+  /// underneath).
+  bool get _canGoBack =>
+      _index > widget.lowestIndex && widget.steps[_index].navigate == null;
+
+  /// Input steps keep the field reachable for the whole step, also after
+  /// the text is accepted, so the user can go on typing or move the caret.
+  bool get _isInputStep => widget.steps[_index].gate == OvermarkStepGate.input;
 
   bool get _isWhisper =>
       widget.config.pointerMode == OvermarkPointerMode.whisper;
@@ -231,6 +252,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
 
   @override
   void previous() {
+    if (!_canGoBack) return;
     overmarkHaptic(widget.config.haptics);
     unawaited(_go(-1));
   }
@@ -257,8 +279,64 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
   /// An [OvermarkAnchor] was tapped; finish the action step it belongs to.
   void _onAnchorTapped(String id) {
     if (_closed || !_isAwaitingAction) return;
-    if (widget.steps[_index].anchorId != id) return;
+    final OvermarkStep step = widget.steps[_index];
+    // Tapping a text field focuses it; typing is what an input step waits on.
+    if (step.gate != OvermarkStepGate.action || step.anchorId != id) return;
     completeAction();
+  }
+
+  /// The text field controller an input step currently listens to.
+  TextEditingController? _input;
+
+  void _watchInput() {
+    final OvermarkStep step = widget.steps[_index];
+    final TextEditingController? controller =
+        step.gate == OvermarkStepGate.input ? step.inputController : null;
+    if (identical(controller, _input)) return;
+    _input?.removeListener(_onInputChanged);
+    _input = controller;
+    _input?.addListener(_onInputChanged);
+  }
+
+  void _unwatchInput() {
+    _input?.removeListener(_onInputChanged);
+    _input = null;
+  }
+
+  /// An input step is done once its text passes [OvermarkStep.inputComplete];
+  /// the Next button then appears. The tour does not move on by itself, so
+  /// the user can finish typing.
+  void _onInputChanged() {
+    if (_closed || !_isAwaitingAction) return;
+    final OvermarkStep step = widget.steps[_index];
+    final TextEditingController? controller = step.inputController;
+    if (step.gate != OvermarkStepGate.input || controller == null) return;
+    final bool Function(String text) complete =
+        step.inputComplete ?? (String text) => text.trim().isNotEmpty;
+    if (!complete(controller.text)) return;
+    setState(() => _actionCompleted = true);
+    _emit(OvermarkEventType.actionCompleted, elapsed: _stepClock.elapsed);
+    if (!_actionNotified) {
+      _actionNotified = true;
+      widget.onActionCompleted?.call();
+    }
+  }
+
+  /// Closes the keyboard when leaving an input step, so it does not cover
+  /// the next hole.
+  void _leaveInputStep() {
+    if (widget.steps[_index].gate != OvermarkStepGate.input) return;
+    _unwatchInput();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  /// Hands a step that opens another page to the route, which closes so the
+  /// page can open above the app; the tour continues in a new route.
+  void _navigateTo(int index) {
+    if (_closed) return;
+    _leaveInputStep();
+    _closed = true;
+    widget.onNavigate?.call(index);
   }
 
   void _handleScroll() {
@@ -285,6 +363,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
 
   void _close(OvermarkOutcome outcome) {
     if (_closed) return;
+    _leaveInputStep();
     _closed = true;
     if (outcome == OvermarkOutcome.completed) widget.onFinish?.call();
     if (outcome == OvermarkOutcome.skipped) widget.onSkip?.call();
@@ -315,9 +394,20 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
         _close(OvermarkOutcome.completed);
         return;
       }
-      if (direction < 0 && index < 0) return;
+      if (direction < 0 && (index < widget.lowestIndex || !_canGoBack)) {
+        return;
+      }
+      _leaveInputStep();
 
-      while (index >= 0 && index < widget.steps.length) {
+      while (index >= widget.lowestIndex && index < widget.steps.length) {
+        if (direction > 0 && widget.steps[index].navigate != null) {
+          await _fadeOutCard();
+          if (_closed || !mounted) return;
+          if (widget.onNavigate != null) {
+            _navigateTo(index);
+            return;
+          }
+        }
         // Exit → (optional Travel) → Reveal.
         // Purpose: spatial continuity without dragging the old hole down the list,
         // and without a floating card during scroll.
@@ -349,7 +439,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
         final bool ready = await waitForStepReady(
           step: destination,
           config: widget.config,
-          context: context,
+          contextOf: () => context,
           isCancelled: () => _closed || !mounted,
         );
         if (_closed || !mounted) return;
@@ -364,6 +454,8 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
           return;
         }
         _emit(OvermarkEventType.stepUnavailable, index: index);
+        // Going back never crosses a step that opened its page.
+        if (direction < 0 && destination.navigate != null) break;
         index += direction;
       }
 
@@ -440,8 +532,11 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
     // One extra frame so layout/hit regions match the settled hole.
     await WidgetsBinding.instance.endOfFrame;
     if (_closed || !mounted) return;
-    if (widget.steps[_index].gate == OvermarkStepGate.action) {
+    if (widget.steps[_index].gate != OvermarkStepGate.none) {
       setState(() => _actionArmed = true);
+      _watchInput();
+      // A field that already holds acceptable text needs no typing.
+      _onInputChanged();
     } else if (mounted) {
       setState(() {});
     }
@@ -480,7 +575,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
   Future<void> _recoverMissingAnchor() async {
     if (_closed || _navigating || _awaitingAnchor) return;
     final step = widget.steps[_index];
-    if (step.gate == OvermarkStepGate.action) {
+    if (step.gate != OvermarkStepGate.none) {
       _attachScrollPosition();
       await _ensureVisible();
       return;
@@ -674,7 +769,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
 
   @override
   Widget build(BuildContext context) {
-    _syncSemanticsBlock(!_isWhisper && !_isAwaitingAction);
+    _syncSemanticsBlock(!_isWhisper && !_isAwaitingAction && !_isInputStep);
     // Names the tour for screen readers and keeps their focus inside it.
     return Semantics(
       scopesRoute: true,
@@ -742,7 +837,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
     final awaiting = _isAwaitingAction;
     final isWhisper = _isWhisper;
     // Action pass-through on the primary hole only in modal mode.
-    final passThroughHole = !isWhisper && awaiting;
+    final passThroughHole = !isWhisper && (awaiting || _isInputStep);
 
     final isScrolling = _position?.isScrollingNotifier.value ?? false;
     // Scroll-follow snaps; step-to-step morph stays animated (center+size lerp).
@@ -761,6 +856,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
       previous: previous,
       skip: skip,
       completeAction: completeAction,
+      canGoBack: _canGoBack,
     );
 
     final card = step.cardBuilder?.call(context, details) ??
@@ -842,9 +938,30 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
                   child: _HoleBarrier(
                     hole: hole,
                     passThroughHole: passThroughHole,
-                    onBarrierTap: !awaiting && widget.config.advanceOnBarrierTap
+                    // On an input step a tap beside the field must not skip
+                    // ahead while the user is typing.
+                    onBarrierTap: !awaiting &&
+                            !_isInputStep &&
+                            widget.config.advanceOnBarrierTap
                         ? next
                         : null,
+                  ),
+                ),
+              if (theme.tapHint &&
+                  awaiting &&
+                  step.gate == OvermarkStepGate.action &&
+                  !isScrolling)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: _TapHint(
+                        key: OvermarkKeys.tapHint,
+                        hole: hole,
+                        color: theme.tapHintColor!,
+                        size: theme.tapHintSize,
+                        animate: !disableAnimations,
+                      ),
+                    ),
                   ),
                 ),
               if (theme.showLeaderLine && !isScrolling)
@@ -877,7 +994,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
                       viewInsets: media.viewInsets,
                       placement: widget.config.placement,
                       textDirection: Directionality.of(context),
-                      requireNoOverlap: step.gate == OvermarkStepGate.action,
+                      requireNoOverlap: step.gate != OvermarkStepGate.none,
                       lockedSide:
                           (_lockedDockStep == _index) ? _lockedDock : null,
                       onSideChosen: (side) {
@@ -1393,5 +1510,123 @@ class _LeaderLinePainter extends CustomPainter {
         oldDelegate.color != color ||
         oldDelegate.strokeWidth != strokeWidth ||
         oldDelegate.overlayBox != overlayBox;
+  }
+}
+
+/// A hand that taps the middle of an action step's hole, see
+/// [OvermarkTheme.tapHint].
+class _TapHint extends StatefulWidget {
+  const _TapHint({
+    required this.hole,
+    required this.color,
+    required this.size,
+    required this.animate,
+    super.key,
+  });
+
+  final Rect hole;
+  final Color color;
+  final double size;
+  final bool animate;
+
+  @override
+  State<_TapHint> createState() => _TapHintState();
+}
+
+class _TapHintState extends State<_TapHint>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _tap = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _TapHint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animate != widget.animate) _sync();
+  }
+
+  void _sync() {
+    if (widget.animate) {
+      _tap.repeat();
+    } else {
+      _tap
+        ..stop()
+        ..value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tap.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final double size = widget.size;
+    // The fingertip of the glyph sits near the top middle of its box.
+    final Offset tip = widget.hole.center;
+    return AnimatedBuilder(
+      animation: _tap,
+      builder: (BuildContext context, Widget? child) {
+        final double t = _tap.value;
+        // 0–0.4 move in, 0.4–0.55 press, 0.55–1 lift and rest.
+        final double press = t < 0.4
+            ? 0
+            : t < 0.55
+                ? (t - 0.4) / 0.15
+                : 1 - ((t - 0.55) / 0.45).clamp(0.0, 1.0);
+        final double travel =
+            t < 0.4 ? 1 - Curves.easeOut.transform(t / 0.4) : 0;
+        final double ring = t < 0.45 ? 0 : ((t - 0.45) / 0.55).clamp(0.0, 1.0);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            if (ring > 0)
+              Positioned(
+                left: tip.dx - size * 0.5 * (0.4 + ring),
+                top: tip.dy - size * 0.5 * (0.4 + ring),
+                child: Container(
+                  width: size * (0.4 + ring),
+                  height: size * (0.4 + ring),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: widget.color.withAlpha(
+                        (200 * (1 - ring)).round(),
+                      ),
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+            Positioned(
+              left: tip.dx - size * 0.42,
+              top: tip.dy - size * 0.08 + travel * size * 0.5,
+              child: Transform.scale(
+                scale: 1 - 0.12 * press,
+                alignment: Alignment.topCenter,
+                child: child,
+              ),
+            ),
+          ],
+        );
+      },
+      child: Icon(
+        Icons.touch_app_rounded,
+        size: size,
+        color: widget.color,
+        shadows: const <Shadow>[
+          Shadow(color: Color(0x66000000), blurRadius: 8),
+        ],
+      ),
+    );
   }
 }

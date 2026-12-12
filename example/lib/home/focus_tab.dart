@@ -46,6 +46,12 @@ class FocusTab extends StatelessWidget {
     required this.onLabels,
     required this.onAnchors,
     required this.onQueue,
+    required this.onInput,
+    required this.onSkipIfUsed,
+    required this.onNextPage,
+    required this.onTapHint,
+    required this.onWhatsNew,
+    required this.searchController,
     required this.onOpenWidgets,
     required this.checklist,
     required this.checklistItems,
@@ -86,6 +92,16 @@ class FocusTab extends StatelessWidget {
   final VoidCallback onLabels;
   final VoidCallback onAnchors;
   final VoidCallback onQueue;
+
+  /// 0.6 lab demos.
+  final VoidCallback onInput;
+  final VoidCallback onSkipIfUsed;
+  final VoidCallback onNextPage;
+  final VoidCallback onTapHint;
+  final VoidCallback onWhatsNew;
+
+  /// The search field's text, watched by the 0.6 input step.
+  final TextEditingController searchController;
   final VoidCallback onOpenWidgets;
 
   /// 0.5: onboarding checklist progress, ticked from home_page as well.
@@ -125,10 +141,15 @@ class FocusTab extends StatelessWidget {
                     reduceMotion: reduceMotion,
                   ),
                   const Spacer(),
-                  // 0.5: users can start any guide themselves.
-                  OvermarkLauncherButton(
-                    entries: guides,
-                    onOutcome: onGuideOutcome,
+                  // 0.5: users can start any guide themselves. The 1.4.0
+                  // What's New tour points here by id.
+                  OvermarkAnchor(
+                    id: 'guides',
+                    completesAction: false,
+                    child: OvermarkLauncherButton(
+                      entries: guides,
+                      onOutcome: onGuideOutcome,
+                    ),
                   ),
                 ],
               ),
@@ -212,9 +233,16 @@ class FocusTab extends StatelessWidget {
                   animation: reduceMotion
                       ? const AlwaysStoppedAnimation<double>(1)
                       : stagger(0.18, 0.52),
-                  child: SearchField(
-                    key: searchKey,
-                    dark: dark,
+                  // 0.6: a tap on the field records that search was used,
+                  // so the "Skip if used" demo leaves its step out.
+                  child: OvermarkAnchor(
+                    id: 'search',
+                    marksUsed: true,
+                    child: SearchField(
+                      key: searchKey,
+                      dark: dark,
+                      controller: searchController,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 36),
@@ -349,6 +377,11 @@ class FocusTab extends StatelessWidget {
                     onLabels: onLabels,
                     onAnchors: onAnchors,
                     onQueue: onQueue,
+                    onInput: onInput,
+                    onSkipIfUsed: onSkipIfUsed,
+                    onNextPage: onNextPage,
+                    onTapHint: onTapHint,
+                    onWhatsNew: onWhatsNew,
                   ),
                 ),
               ],

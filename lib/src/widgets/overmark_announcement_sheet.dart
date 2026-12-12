@@ -110,13 +110,11 @@ class OvermarkAnnouncementSheet extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 20),
                       child: SizedBox(
                         width: double.infinity,
-                        child: Semantics(
-                          button: true,
-                          label: config.closeLabel,
-                          child: FilledButton(
-                            onPressed: onComplete,
-                            child: Text(config.closeLabel),
-                          ),
+                        // FilledButton is already one button node labelled
+                        // by its text; a Semantics wrapper doubled it.
+                        child: FilledButton(
+                          onPressed: onComplete,
+                          child: Text(config.closeLabel),
                         ),
                       ),
                     ),
@@ -159,13 +157,15 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          announcement.message,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        if (announcement.message.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(
+            announcement.message,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

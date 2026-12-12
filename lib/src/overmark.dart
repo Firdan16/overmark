@@ -18,6 +18,8 @@ import 'overmark_scope.dart';
 import 'overmark_step.dart';
 import 'overmark_storage.dart';
 import 'overmark_theme.dart';
+import 'overmark_version.dart';
+import 'overmark_whats_new.dart';
 
 /// Entry point for showing a spotlight tour.
 abstract final class Overmark {
@@ -139,8 +141,6 @@ abstract final class Overmark {
     if (steps.isEmpty || !context.mounted) return OvermarkOutcome.notShown;
     _debugCheckLength(steps);
     final OvermarkScope? scope = OvermarkScope.maybeOf(context);
-    final OvermarkConfig resolvedConfig =
-        config ?? scope?.config ?? const OvermarkConfig();
 
     if (!await _acquire(
       whenBusy ?? scope?.whenBusy ?? OvermarkWhenBusy.skip,
@@ -148,61 +148,147 @@ abstract final class Overmark {
     )) {
       return OvermarkOutcome.notShown;
     }
-    var cancelled = false;
     try {
       if (!context.mounted) return OvermarkOutcome.notShown;
-      final firstIndex = await findReadyStepIndex(
-        steps: steps,
-        config: resolvedConfig,
-        context: context,
-        isCancelled: () => cancelled || !context.mounted,
-        from: 0,
-        direction: 1,
-      );
-      if (firstIndex == null || !context.mounted) {
-        return OvermarkOutcome.notShown;
-      }
-
-      return await _run(
+      return await _start(
         context,
-        steps: steps,
-        firstIndex: firstIndex,
-        theme: theme ?? scope?.theme ?? const OvermarkTheme(),
-        labels: labels ?? scope?.labels ?? const OvermarkLabels(),
-        config: resolvedConfig,
-        controller: controller,
-        onStepChanged: onStepChanged,
-        onSkip: onSkip,
-        onFinish: onFinish,
-        onActionCompleted: onActionCompleted,
-        onEvent: onEvent,
-        routeSettings: routeSettings,
+        requested: steps,
+        usage: scope?.storage ?? _sessionStorage,
+        tour: _Tour(
+          theme: theme ?? scope?.theme ?? const OvermarkTheme(),
+          labels: labels ?? scope?.labels ?? const OvermarkLabels(),
+          config: config ?? scope?.config ?? const OvermarkConfig(),
+          controller: controller,
+          onStepChanged: onStepChanged,
+          onSkip: onSkip,
+          onFinish: onFinish,
+          onActionCompleted: onActionCompleted,
+          onEvent: onEvent,
+          routeSettings: routeSettings,
+        ),
       );
     } finally {
-      cancelled = true;
       _release();
     }
   }
 
-  /// Pushes the tour route and reports the start and end of the tour.
+  /// Leaves out hidden steps, waits for the first ready one, and runs the
+  /// tour. The caller holds the slot.
+  ///
+  /// [beforeRun] runs once the first step is ready; returning false ends the
+  /// call as `notShown`.
+  static Future<OvermarkOutcome> _start(
+    BuildContext context, {
+    required List<OvermarkStep> requested,
+    required OvermarkStorage usage,
+    required _Tour tour,
+    Future<bool> Function()? beforeRun,
+    ValueChanged<List<OvermarkStep>>? onVisible,
+  }) async {
+    final NavigatorState navigator = Navigator.of(
+      context,
+      rootNavigator: tour.config.useRootNavigator,
+    );
+    // A step that navigates can unmount the page the tour started on; keep
+    // going with a context under the same navigator.
+    BuildContext live() => context.mounted
+        ? context
+        : (navigator.mounted ? navigator.overlay?.context : null) ?? context;
+
+    var cancelled = false;
+    try {
+      final List<OvermarkStep> steps = await _visibleSteps(
+        live,
+        requested,
+        usage,
+      );
+      if (steps.isEmpty || !live().mounted) return OvermarkOutcome.notShown;
+      onVisible?.call(steps);
+      final int? firstIndex = await findReadyStepIndex(
+        steps: steps,
+        config: tour.config,
+        contextOf: live,
+        isCancelled: () => cancelled,
+        from: 0,
+        direction: 1,
+        runNavigate: true,
+      );
+      if (firstIndex == null || !live().mounted) {
+        return OvermarkOutcome.notShown;
+      }
+      if (beforeRun != null && !await beforeRun()) {
+        return OvermarkOutcome.notShown;
+      }
+      if (!live().mounted) return OvermarkOutcome.notShown;
+      return await _run(
+        navigator,
+        live,
+        steps: steps,
+        firstIndex: firstIndex,
+        tour: tour,
+        isCancelled: () => cancelled,
+      );
+    } finally {
+      cancelled = true;
+    }
+  }
+
+  /// The steps whose [OvermarkStep.visibleIf] and [OvermarkStep.skipIfUsed]
+  /// let them into the tour, checked once.
+  static Future<List<OvermarkStep>> _visibleSteps(
+    BuildContext Function() live,
+    List<OvermarkStep> steps,
+    OvermarkStorage usage,
+  ) async {
+    final List<OvermarkStep> visible = <OvermarkStep>[];
+    for (final OvermarkStep step in steps) {
+      final String? feature = step.skipIfUsed;
+      if (feature != null && await usage.hasShown(overmarkUsageKey(feature))) {
+        continue;
+      }
+      final OvermarkStepCondition? condition = step.visibleIf;
+      if (condition != null) {
+        final BuildContext context = live();
+        if (!context.mounted) return const <OvermarkStep>[];
+        bool show;
+        try {
+          show = await condition(context);
+        } catch (error, stack) {
+          // A broken condition hides its step rather than the whole tour.
+          FlutterError.reportError(
+            FlutterErrorDetails(
+              exception: error,
+              stack: stack,
+              library: 'overmark',
+              context: ErrorDescription(
+                'while checking visibleIf of step '
+                '"${step.id ?? step.title ?? step.message ?? 'untitled'}"',
+              ),
+            ),
+          );
+          show = false;
+        }
+        if (!show) continue;
+      }
+      visible.add(step);
+    }
+    return visible;
+  }
+
+  /// Pushes the tour route and reports the start and end of the tour. When a
+  /// step opens another page, the route steps off, the page opens, and a new
+  /// route continues the tour on top of it.
   ///
   /// The caller holds the slot.
   static Future<OvermarkOutcome> _run(
-    BuildContext context, {
+    NavigatorState navigator,
+    BuildContext Function() live, {
     required List<OvermarkStep> steps,
     required int firstIndex,
-    required OvermarkTheme theme,
-    required OvermarkLabels labels,
-    required OvermarkConfig config,
-    required OvermarkController? controller,
-    required ValueChanged<int>? onStepChanged,
-    required VoidCallback? onSkip,
-    required VoidCallback? onFinish,
-    required VoidCallback? onActionCompleted,
-    required OvermarkEventCallback? onEvent,
-    required RouteSettings? routeSettings,
-    String? tourId,
+    required _Tour tour,
+    required bool Function() isCancelled,
   }) async {
+    final OvermarkEventCallback? onEvent = tour.onEvent;
     var lastShown = firstIndex;
     void emit(OvermarkEvent event) {
       if (event.type == OvermarkEventType.stepShown) {
@@ -228,7 +314,7 @@ abstract final class Overmark {
     emit(
       OvermarkEvent(
         type: OvermarkEventType.tourStarted,
-        tourId: tourId,
+        tourId: tour.tourId,
         stepIndex: firstIndex,
         stepId: steps[firstIndex].id,
         stepCount: steps.length,
@@ -238,34 +324,63 @@ abstract final class Overmark {
     _active = true;
     var outcome = OvermarkOutcome.dismissed;
     try {
-      outcome = await Navigator.of(
-            context,
-            rootNavigator: config.useRootNavigator,
-          ).push<OvermarkOutcome>(
-            OvermarkRoute(
-              steps: steps,
-              initialIndex: firstIndex,
-              theme: theme,
-              labels: labels,
-              config: config,
-              tourController: controller,
-              onStepChanged: onStepChanged,
-              onSkip: onSkip,
-              onFinish: onFinish,
-              onActionCompleted: onActionCompleted,
-              onEvent: emit,
-              tourId: tourId,
-              settings: routeSettings,
-            ),
-          ) ??
-          OvermarkOutcome.dismissed;
+      var start = firstIndex;
+      var lowest = 0;
+      while (navigator.mounted) {
+        int? hop;
+        final OvermarkOutcome? result = await navigator.push<OvermarkOutcome>(
+          OvermarkRoute(
+            steps: steps,
+            initialIndex: start,
+            lowestIndex: lowest,
+            theme: tour.theme,
+            labels: tour.labels,
+            config: tour.config,
+            tourController: tour.controller,
+            onStepChanged: tour.onStepChanged,
+            onSkip: tour.onSkip,
+            onFinish: tour.onFinish,
+            onActionCompleted: tour.onActionCompleted,
+            onEvent: emit,
+            onNavigate: (int index) => hop = index,
+            tourId: tour.tourId,
+            settings: tour.routeSettings,
+          ),
+        );
+        final int? from = hop;
+        if (from == null) {
+          outcome = result ?? OvermarkOutcome.dismissed;
+          break;
+        }
+        final int? next = await findReadyStepIndex(
+          steps: steps,
+          config: tour.config,
+          contextOf: live,
+          isCancelled: isCancelled,
+          from: from,
+          direction: 1,
+          runNavigate: true,
+        );
+        if (next == null) {
+          // Nothing left to show on the new page: the tour ran its course,
+          // as when the last steps' anchors never appear.
+          outcome = navigator.mounted
+              ? OvermarkOutcome.completed
+              : OvermarkOutcome.dismissed;
+          if (outcome == OvermarkOutcome.completed) tour.onFinish?.call();
+          break;
+        }
+        start = next;
+        // Back stops here: earlier steps are on the page underneath.
+        lowest = next;
+      }
       return outcome;
     } finally {
       _active = false;
       emit(
         OvermarkEvent(
           type: OvermarkEventType.tourEnded,
-          tourId: tourId,
+          tourId: tour.tourId,
           stepIndex: lastShown,
           stepId: steps[lastShown].id,
           stepCount: steps.length,
@@ -273,6 +388,46 @@ abstract final class Overmark {
           elapsed: clock.elapsed,
         ),
       );
+    }
+  }
+
+  /// Records that the user has used the feature [featureId], so tours leave
+  /// out steps whose [OvermarkStep.skipIfUsed] names it.
+  ///
+  /// Call it where the feature really happens (an export finished, a filter
+  /// was applied). For a tap on a widget, `OvermarkAnchor(marksUsed: true)`
+  /// does the same. [storage] falls back to [OvermarkScope.storage], then to
+  /// a store that lasts for this app launch; tours read usage from the same
+  /// place.
+  static Future<void> markUsed(
+    BuildContext context,
+    String featureId, {
+    OvermarkStorage? storage,
+  }) =>
+      overmarkMarkUsed(context, featureId, storage);
+
+  /// Whether [markUsed] has recorded [featureId]. [storage] falls back as in
+  /// [markUsed].
+  static Future<bool> hasUsed(
+    BuildContext context,
+    String featureId, {
+    OvermarkStorage? storage,
+  }) =>
+      overmarkUsageStorage(context, storage)
+          .hasShown(overmarkUsageKey(featureId));
+
+  /// Forgets that [featureId] was used, so steps that skip it come back
+  /// (for a "replay tips" setting). Needs an [OvermarkForgetfulStorage], as
+  /// the in-memory default and `overmark_prefs` are; with another storage it
+  /// does nothing. [storage] falls back as in [markUsed].
+  static Future<void> forgetUsed(
+    BuildContext context,
+    String featureId, {
+    OvermarkStorage? storage,
+  }) async {
+    final OvermarkStorage store = overmarkUsageStorage(context, storage);
+    if (store is OvermarkForgetfulStorage) {
+      await store.forget(overmarkUsageKey(featureId));
     }
   }
 
@@ -385,6 +540,211 @@ abstract final class Overmark {
     }
   }
 
+  /// Shows what changed since the user last opened the app: one sheet for
+  /// every [releases] entry up to [currentVersion] that this user has not
+  /// seen, newest first, and then the releases' tours if they ask for them.
+  ///
+  /// Pass the app's own version (for example from `package_info_plus`) as
+  /// [currentVersion]; releases newer than it are kept for later. Each
+  /// release is remembered once shown, in [storage] (falling back to
+  /// [OvermarkScope.storage], then to this app launch).
+  ///
+  /// On a fresh install there is nothing new: the first call records every
+  /// release up to [currentVersion] as seen and shows nothing. Set
+  /// [showOnFirstRun] to show the current version's release anyway, for
+  /// example when the app adopts What's New in an update and existing users
+  /// should see it.
+  ///
+  /// When any release shown has a tour, the sheet's button reads
+  /// [OvermarkLabels.whatsNewTour] and pressing it runs those tours, newest
+  /// first; dismissing the sheet does not. Tours and the sheet share the slot
+  /// with other tours, see [whenBusy].
+  ///
+  /// ```dart
+  /// await Overmark.showWhatsNew(
+  ///   context,
+  ///   currentVersion: packageInfo.version,
+  ///   releases: <OvermarkRelease>[
+  ///     OvermarkRelease(
+  ///       version: '1.4.0',
+  ///       title: 'Sessions got smarter',
+  ///       items: <OvermarkAnnouncementItem>[pinItem],
+  ///       tour: <OvermarkStep>[pinStep],
+  ///     ),
+  ///   ],
+  /// );
+  /// ```
+  static Future<OvermarkWhatsNewResult> showWhatsNew(
+    BuildContext context, {
+    required String currentVersion,
+    required List<OvermarkRelease> releases,
+    OvermarkStorage? storage,
+    bool showOnFirstRun = false,
+    OvermarkAnnouncementConfig? config,
+    OvermarkTheme? theme,
+    OvermarkLabels? labels,
+    OvermarkConfig? tourConfig,
+    OvermarkEventCallback? onEvent,
+    OvermarkWhenBusy? whenBusy,
+    int priority = 0,
+  }) async {
+    if (releases.isEmpty || !context.mounted) {
+      return OvermarkWhatsNewResult.notShown;
+    }
+    final OvermarkScope? scope = OvermarkScope.maybeOf(context);
+    final OvermarkStorage store = storage ?? scope?.storage ?? _sessionStorage;
+    final OvermarkLabels resolvedLabels =
+        labels ?? scope?.labels ?? const OvermarkLabels();
+    const String claim = 'whatsnew';
+    if (!_claimed.add(claim)) return OvermarkWhatsNewResult.notShown;
+
+    try {
+      final List<OvermarkRelease> pending = await _pendingReleases(
+        store,
+        currentVersion: currentVersion,
+        releases: releases,
+        showOnFirstRun: showOnFirstRun,
+      );
+      if (pending.isEmpty || !context.mounted) {
+        return OvermarkWhatsNewResult.notShown;
+      }
+      if (!await _acquire(
+        whenBusy ?? scope?.whenBusy ?? OvermarkWhenBusy.skip,
+        priority,
+      )) {
+        return OvermarkWhatsNewResult.notShown;
+      }
+      try {
+        if (!context.mounted) return OvermarkWhatsNewResult.notShown;
+        final List<OvermarkStep> tours = <OvermarkStep>[
+          for (final OvermarkRelease release in pending) ...release.tour,
+        ];
+        OvermarkAnnouncementConfig sheetConfig = config ??
+            scope?.announcementConfig ??
+            const OvermarkAnnouncementConfig();
+        if (tours.isNotEmpty) {
+          sheetConfig =
+              sheetConfig.copyWith(closeLabel: resolvedLabels.whatsNewTour);
+        }
+        final OvermarkAnnouncementOutcome sheet = await _presentAnnouncement(
+          context,
+          announcement: _whatsNewAnnouncement(pending, resolvedLabels),
+          config: sheetConfig,
+          routeSettings: null,
+        );
+        for (final OvermarkRelease release in pending) {
+          await store.markShown(
+            overmarkWhatsNewKey(normalizeOvermarkVersion(release.version)),
+          );
+        }
+        final List<String> versions = <String>[
+          for (final OvermarkRelease release in pending) release.version,
+        ];
+
+        OvermarkOutcome? tourOutcome;
+        if (sheet == OvermarkAnnouncementOutcome.completed &&
+            tours.isNotEmpty &&
+            context.mounted) {
+          _debugCheckLength(tours);
+          tourOutcome = await _start(
+            context,
+            requested: tours,
+            usage: store,
+            tour: _Tour(
+              theme: theme ?? scope?.theme ?? const OvermarkTheme(),
+              labels: resolvedLabels,
+              config: tourConfig ?? scope?.config ?? const OvermarkConfig(),
+              onEvent: onEvent,
+            ),
+          );
+        }
+        return OvermarkWhatsNewResult(
+          announcement: sheet,
+          tour: tourOutcome,
+          versions: versions,
+        );
+      } finally {
+        _release();
+      }
+    } finally {
+      _claimed.remove(claim);
+    }
+  }
+
+  /// The releases to show now, newest first. On the first run, records the
+  /// releases a fresh install should not hear about.
+  static Future<List<OvermarkRelease>> _pendingReleases(
+    OvermarkStorage store, {
+    required String currentVersion,
+    required List<OvermarkRelease> releases,
+    required bool showOnFirstRun,
+  }) async {
+    final List<OvermarkRelease> eligible = <OvermarkRelease>[
+      for (final OvermarkRelease release in releases)
+        if (compareOvermarkVersions(release.version, currentVersion) <= 0)
+          release,
+    ]..sort(
+        (OvermarkRelease a, OvermarkRelease b) =>
+            compareOvermarkVersions(b.version, a.version),
+      );
+    String keyOf(OvermarkRelease release) =>
+        overmarkWhatsNewKey(normalizeOvermarkVersion(release.version));
+
+    if (!await store.hasShown(overmarkWhatsNewStartedKey)) {
+      await store.markShown(overmarkWhatsNewStartedKey);
+      final List<OvermarkRelease> pending = <OvermarkRelease>[
+        if (showOnFirstRun)
+          for (final OvermarkRelease release in eligible)
+            if (compareOvermarkVersions(release.version, currentVersion) == 0)
+              release,
+      ];
+      for (final OvermarkRelease release in eligible) {
+        if (!pending.contains(release)) await store.markShown(keyOf(release));
+      }
+      return pending;
+    }
+
+    return <OvermarkRelease>[
+      for (final OvermarkRelease release in eligible)
+        if (!await store.hasShown(keyOf(release))) release,
+    ];
+  }
+
+  /// One announcement for [pending] (newest first): the newest release's
+  /// headline, and every release's items.
+  static OvermarkAnnouncement _whatsNewAnnouncement(
+    List<OvermarkRelease> pending,
+    OvermarkLabels labels,
+  ) {
+    final OvermarkRelease newest = pending.first;
+    final bool several = pending.length > 1;
+    return OvermarkAnnouncement(
+      id: overmarkWhatsNewKey(normalizeOvermarkVersion(newest.version)),
+      eyebrow: labels.whatsNewVersion(newest.version),
+      title: newest.title ?? labels.whatsNewTitle,
+      message: newest.message ?? '',
+      items: <OvermarkAnnouncementItem>[
+        for (final OvermarkRelease release in pending)
+          for (final OvermarkAnnouncementItem item in release.items)
+            several
+                ? OvermarkAnnouncementItem(
+                    // Releases may reuse item ids; keep them apart.
+                    id: '${normalizeOvermarkVersion(release.version)}:'
+                        '${item.id}',
+                    title: item.title,
+                    description: item.description,
+                    category: item.category ??
+                        labels.whatsNewVersion(release.version),
+                    badge: item.badge,
+                    metadata: item.metadata,
+                    icon: item.icon,
+                    builder: item.builder,
+                  )
+                : item,
+      ],
+    );
+  }
+
   /// Opens a sheet listing [entries] so the user can start a guide, then
   /// runs the one they pick and returns how its tour ended (`notShown` when
   /// the sheet is dismissed or the entry has no tour).
@@ -447,8 +807,6 @@ abstract final class Overmark {
     _debugCheckLength(steps);
     final OvermarkScope? scope = OvermarkScope.maybeOf(context);
     final store = storage ?? scope?.storage ?? _sessionStorage;
-    final OvermarkConfig resolvedConfig =
-        config ?? scope?.config ?? const OvermarkConfig();
     final String claim = 'tour:$tourId';
     if (!_claimed.add(claim)) return OvermarkOutcome.notShown;
 
@@ -463,24 +821,12 @@ abstract final class Overmark {
         return OvermarkOutcome.notShown;
       }
 
-      var cancelled = false;
       try {
         // It may have been marked elsewhere while this call waited in line.
         if (!context.mounted || await store.hasShown(tourId)) {
           return OvermarkOutcome.notShown;
         }
         if (!context.mounted) return OvermarkOutcome.notShown;
-        final firstIndex = await findReadyStepIndex(
-          steps: steps,
-          config: resolvedConfig,
-          context: context,
-          isCancelled: () => cancelled || !context.mounted,
-          from: 0,
-          direction: 1,
-        );
-        if (firstIndex == null || !context.mounted) {
-          return OvermarkOutcome.notShown;
-        }
 
         var marked = false;
         Future<void> mark() async {
@@ -489,36 +835,41 @@ abstract final class Overmark {
           await store.markShown(tourId);
         }
 
-        if (markPolicy == OvermarkMarkPolicy.onStart) {
-          await mark();
-          if (!context.mounted) return OvermarkOutcome.notShown;
-        }
-
-        final resolved = await _run(
+        var shownSteps = steps;
+        final resolved = await _start(
           context,
-          steps: steps,
-          firstIndex: firstIndex,
-          theme: theme ?? scope?.theme ?? const OvermarkTheme(),
-          labels: labels ?? scope?.labels ?? const OvermarkLabels(),
-          config: resolvedConfig,
-          controller: controller,
-          onStepChanged: onStepChanged,
-          onSkip: onSkip,
-          onFinish: onFinish,
-          onActionCompleted: markPolicy == OvermarkMarkPolicy.onAction
-              ? () => unawaited(mark())
-              : null,
-          onEvent: onEvent,
-          routeSettings: routeSettings,
-          tourId: tourId,
+          requested: steps,
+          usage: store,
+          tour: _Tour(
+            theme: theme ?? scope?.theme ?? const OvermarkTheme(),
+            labels: labels ?? scope?.labels ?? const OvermarkLabels(),
+            config: config ?? scope?.config ?? const OvermarkConfig(),
+            controller: controller,
+            onStepChanged: onStepChanged,
+            onSkip: onSkip,
+            onFinish: onFinish,
+            onActionCompleted: markPolicy == OvermarkMarkPolicy.onAction
+                ? () => unawaited(mark())
+                : null,
+            onEvent: onEvent,
+            routeSettings: routeSettings,
+            tourId: tourId,
+          ),
+          onVisible: (List<OvermarkStep> visible) => shownSteps = visible,
+          beforeRun: () async {
+            // Marked once the first step is ready, before the route opens.
+            if (markPolicy == OvermarkMarkPolicy.onStart) await mark();
+            return true;
+          },
         );
+        if (resolved == OvermarkOutcome.notShown) return resolved;
 
         if (markPolicy == OvermarkMarkPolicy.onComplete &&
             resolved == OvermarkOutcome.completed) {
           await mark();
         } else if (markPolicy == OvermarkMarkPolicy.onAction) {
-          final hasActionStep = steps.any(
-            (OvermarkStep step) => step.gate == OvermarkStepGate.action,
+          final hasActionStep = shownSteps.any(
+            (OvermarkStep step) => step.gate != OvermarkStepGate.none,
           );
           if (!hasActionStep && resolved == OvermarkOutcome.completed) {
             await mark();
@@ -527,7 +878,6 @@ abstract final class Overmark {
 
         return resolved;
       } finally {
-        cancelled = true;
         _release();
       }
     } finally {
@@ -549,4 +899,33 @@ class _Waiter {
     final int byPriority = b.priority.compareTo(a.priority);
     return byPriority != 0 ? byPriority : a.order.compareTo(b.order);
   }
+}
+
+/// How a tour looks and reports, as resolved from the call and the scope.
+class _Tour {
+  const _Tour({
+    required this.theme,
+    required this.labels,
+    required this.config,
+    this.controller,
+    this.onStepChanged,
+    this.onSkip,
+    this.onFinish,
+    this.onActionCompleted,
+    this.onEvent,
+    this.routeSettings,
+    this.tourId,
+  });
+
+  final OvermarkTheme theme;
+  final OvermarkLabels labels;
+  final OvermarkConfig config;
+  final OvermarkController? controller;
+  final ValueChanged<int>? onStepChanged;
+  final VoidCallback? onSkip;
+  final VoidCallback? onFinish;
+  final VoidCallback? onActionCompleted;
+  final OvermarkEventCallback? onEvent;
+  final RouteSettings? routeSettings;
+  final String? tourId;
 }

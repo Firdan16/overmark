@@ -1,6 +1,6 @@
 # Overmark — roadmap
 
-Versi sekarang: **0.5.0 Bantuan menetap**. Urutan ke depan: perkuat pondasi dulu, lalu
+Versi sekarang: **0.6.0 Pintar**. Urutan ke depan: perkuat pondasi dulu, lalu
 ringkaskan API, lalu jadikan Overmark bantuan yang hidup setelah hari pertama.
 Target bulan adalah perkiraan (satu rilis per 6–8 minggu).
 
@@ -49,7 +49,7 @@ Kode tur lebih pendek. (Dulu paket **DX**.)
 Gerbang: Quick start di README sekitar 15 baris; API lama tetap jalan
 (satu-satunya perubahan sumber: `anchorKey` sekarang nullable).
 
-## 0.5 Bantuan menetap — versi ini
+## 0.5 Bantuan menetap — selesai
 
 Overmark berguna setelah first-run. (Dulu paket **Beacon**, ditambah ide baru.)
 
@@ -67,15 +67,23 @@ Overmark berguna setelah first-run. (Dulu paket **Beacon**, ditambah ide baru.)
 Gerbang: app contoh Still memakai checklist, beacon, dan launcher di tab
 Focus; You → Data → Reset memunculkan semuanya lagi. Terpenuhi.
 
-## 0.6 Pintar — target Agu 2027
+## 0.6 Pintar — versi ini
 
 Tidak mengajari yang sudah bisa; mengajar dengan melakukan. (Dulu paket
 **Sopan** dan sebagian **Tangan**.)
 
-- What's New per versi app (announcement + tur pendek).
-- `visibleIf` dan sinyal pemakaian untuk melewati step.
-- Input gate (maju saat user mengetik) dan navigate-then-highlight.
-- Pointer jari sederhana di action step (dari **Bubble**).
+- What's New per versi app: `Overmark.showWhatsNew` + `OvermarkRelease`
+  (announcement + tur pendek lewat tombol "Show me"). Install baru tidak
+  melihat apa-apa; setelah update, semua rilis yang terlewat tampil sekaligus.
+- `visibleIf` dan sinyal pemakaian (`markUsed`, `skipIfUsed`,
+  `OvermarkAnchor(marksUsed: true)`) untuk melewati step.
+- Input gate (`OvermarkStepGate.input`, maju saat user mengetik) dan
+  navigate-then-highlight (`OvermarkStep.navigate`).
+- Pointer jari sederhana di action step (`OvermarkTheme.tapHint`, dari
+  **Bubble**).
+
+Gerbang: lab Still punya demo untuk kelimanya, dan Still memanggil
+`showWhatsNew` saat dibuka. Terpenuhi.
 
 ## 1.0 Stabil — target Okt 2027
 

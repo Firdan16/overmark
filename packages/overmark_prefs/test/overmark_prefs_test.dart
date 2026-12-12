@@ -1,4 +1,8 @@
+// Until Overmark 1.0 adopts material_ui.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:overmark/overmark.dart';
 import 'package:overmark_prefs/overmark_prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,5 +50,43 @@ void main() {
     await storage.markShown('beacon:x');
     await storage.forget('beacon:x');
     expect(await storage.hasShown('beacon:x'), isFalse);
+  });
+
+  testWidgets('usage signals and What\'s New survive in prefs', (
+    WidgetTester tester,
+  ) async {
+    final PrefsOvermarkStorage storage = PrefsOvermarkStorage();
+    final GlobalKey home = GlobalKey();
+    await tester.pumpWidget(
+      OvermarkScope(
+        storage: storage,
+        child: MaterialApp(home: SizedBox(key: home)),
+      ),
+    );
+    final BuildContext context = home.currentContext!;
+
+    await Overmark.markUsed(context, 'search');
+    expect(await Overmark.hasUsed(context, 'search'), isTrue);
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('overmark_used:search'), isTrue);
+    await Overmark.forgetUsed(context, 'search');
+    expect(await Overmark.hasUsed(context, 'search'), isFalse);
+
+    // A fresh install records the releases it already has.
+    final OvermarkWhatsNewResult result = await Overmark.showWhatsNew(
+      context,
+      currentVersion: '1.0.0',
+      releases: <OvermarkRelease>[
+        OvermarkRelease(
+          version: '1.0.0',
+          items: const <OvermarkAnnouncementItem>[
+            OvermarkAnnouncementItem(id: 'a', title: 'A', description: 'B'),
+          ],
+        ),
+      ],
+    );
+    expect(result.wasShown, isFalse);
+    expect(prefs.getBool('overmark_whatsnew:started'), isTrue);
+    expect(prefs.getBool('overmark_whatsnew:1.0.0'), isTrue);
   });
 }

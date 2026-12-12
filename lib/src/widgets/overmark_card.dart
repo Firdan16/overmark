@@ -38,7 +38,8 @@ class OvermarkCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final step = details.step;
     final showSkip = config.showSkip && !details.isLast;
-    final showPrevious = config.showPrevious && !details.isFirst;
+    final showPrevious =
+        config.showPrevious && !details.isFirst && details.canGoBack;
     final showNext = !details.isAwaitingAction;
 
     final announcement = <String>[

@@ -51,8 +51,8 @@ the user actually taps the highlighted control.
 
 ```yaml
 dependencies:
-  overmark: ^0.5.0
-  overmark_prefs: ^0.5.0 # optional: remember tours across launches
+  overmark: ^0.6.0
+  overmark_prefs: ^0.6.0 # optional: remember tours across launches
 ```
 
 ## Quick start
@@ -530,11 +530,145 @@ recorded in storage, and finishing it from the launcher records it.
 
 ### Storage keys
 
-Beacons and checklists keep their progress in the same `OvermarkStorage` as
-tours, under `beacon:<id>` and `checklist:<checklistId>:<itemId>`, so keep
-tour ids from starting with those prefixes. `InMemoryOvermarkStorage.reset()`
-clears everything at once; with `overmark_prefs`, forget the keys you want
-back (`OvermarkBeacon.storageKey(id)`, `checklist.reset()`).
+Beacons, checklists, usage signals, and What's New keep their progress in the
+same `OvermarkStorage` as tours:
+
+| Key | Written by |
+| --- | --- |
+| `beacon:<id>` | `OvermarkBeacon` |
+| `checklist:<checklistId>:<itemId>` | `OvermarkChecklist` |
+| `used:<featureId>` | `Overmark.markUsed`, `OvermarkAnchor(marksUsed: true)` |
+| `whatsnew:started`, `whatsnew:<version>` | `Overmark.showWhatsNew` |
+
+Keep tour ids from starting with those prefixes.
+`InMemoryOvermarkStorage.reset()` clears everything at once; with
+`overmark_prefs`, forget the keys you want back
+(`OvermarkBeacon.storageKey(id)`, `checklist.reset()`,
+`Overmark.forgetUsed(context, id)`).
+
+## Smarter tours
+
+New in 0.6: skip what the user already knows, teach by doing, follow the user
+to another page, and tell them what changed in an update.
+
+### Skip what they already know
+
+`visibleIf` decides whether a step belongs in this run. It may be async, and
+runs once when the tour starts:
+
+```dart
+OvermarkStep(
+  anchorId: 'export',
+  title: 'Export to PDF',
+  visibleIf: (context) => Plan.of(context).isPro,
+)
+```
+
+Usage signals cover the common case, "don't explain a feature they have
+used". Record a use with `Overmark.markUsed(context, 'search')`, or let an
+anchor do it on a tap (drags and scrolls do not count):
+
+```dart
+OvermarkAnchor(id: 'search', marksUsed: true, child: searchField)
+
+OvermarkStep(anchorId: 'search', skipIfUsed: 'search', title: 'Search')
+```
+
+`Overmark.hasUsed` reads a signal and `Overmark.forgetUsed` clears it (with a
+storage that can forget, such as the default or `overmark_prefs`). Uses go to
+the scope's storage, or to this app launch without one.
+
+Hidden steps are left out of the run, so "Step 1 of 2", the event indexes,
+and the dots count only the steps the user sees. A `visibleIf` that throws
+hides its step and reports the error through `FlutterError.reportError`. When
+every step is hidden the tour returns `notShown`, and `showOnce` does not
+record it, so it can appear once there is something to teach.
+
+### Teach by typing
+
+An input step waits until the user types in a real text field. Pass the
+field's controller; Next appears once `inputComplete` returns true (by
+default, any text that is not blank):
+
+```dart
+OvermarkStep(
+  anchorId: 'search',
+  title: 'Search for a project',
+  gate: OvermarkStepGate.input,
+  inputController: searchController,
+  inputComplete: (text) => text.trim().length >= 2,
+)
+```
+
+Taps reach the field through the spotlight for the whole step, tapping the
+scrim does not advance it, and the keyboard closes when the tour moves on.
+Completing the step fires `actionCompleted`, so `showOnce(markOn:
+OvermarkMarkPolicy.onAction)` records it, and `controller.completeAction()`
+works here too. If a field starts out filled in, the step is complete at once.
+
+### Steps on another page
+
+Give a step a `navigate` hook that opens its page. The tour closes, runs the
+hook, waits for the anchor to appear and the page transition to settle, and
+carries on there:
+
+```dart
+OvermarkStep(
+  anchorId: 'filters',
+  title: 'Filters',
+  navigate: (context) async {
+    unawaited(Navigator.of(context).pushNamed('/sessions'));
+  },
+)
+```
+
+Do not `await` a push: it completes only when that page is popped. Back is
+hidden on the step after a page change, since the step before it lives on
+the page underneath. If the new page never shows the anchor, the tour ends as
+`completed`; if `navigate` throws, its step is skipped. The hook gets a
+context that is still mounted even when the first page was replaced.
+
+### Tap hint
+
+Set `OvermarkTheme(tapHint: true)` to draw a small hand tapping the spotlight
+on action steps. `tapHintColor` and `tapHintSize` restyle it. The hand holds
+still when the system asks for less motion, and screen readers never see it.
+
+### What's New
+
+Keep your release notes in code and call `Overmark.showWhatsNew` at launch:
+
+```dart
+await Overmark.showWhatsNew(
+  context,
+  currentVersion: packageInfo.version, // e.g. from package_info_plus
+  releases: <OvermarkRelease>[
+    OvermarkRelease(
+      version: '1.3.0',
+      items: <OvermarkAnnouncementItem>[historyItem],
+    ),
+    OvermarkRelease(
+      version: '1.4.0',
+      title: 'Plan your day faster',
+      items: <OvermarkAnnouncementItem>[blocksItem],
+      tour: <OvermarkStep>[blocksStep],
+    ),
+  ],
+);
+```
+
+- A fresh install sees nothing: the first call records every release up to
+  `currentVersion` as seen. Pass `showOnFirstRun: true` to show the current
+  release anyway (for example when What's New ships in an update).
+- After an update the user sees every release they missed in one sheet,
+  newest first. Releases newer than `currentVersion` wait for their version.
+  Build numbers (`+20`) and a leading `v` are ignored.
+- When a shown release has a tour, the button reads "Show me"
+  (`OvermarkLabels.whatsNewTour`) and runs the tours; dismissing the sheet
+  skips them. Shown releases are remembered either way.
+- It shares the slot with tours (`whenBusy`, `priority`) and returns an
+  `OvermarkWhatsNewResult` with the sheet's outcome, the tour's outcome, and
+  the versions shown.
 
 ## Accessibility
 
@@ -613,6 +747,13 @@ expect(await tour, OvermarkOutcome.completed);
 
 `OvermarkKeys.previous`, `OvermarkKeys.skip`, and `OvermarkKeys.card` are there
 too. To skip the taps, drive the tour with an `OvermarkController`.
+
+With `tapHint` on, the hand repeats until the action step is done, so
+`pumpAndSettle` never settles during that step. Disable animations in the
+test's `MediaQuery` (the hand then holds still), find it with
+`OvermarkKeys.tapHint`, or pump fixed durations. Tours with a `navigate` step
+need the page transition to run: pump frames (or `pumpAndSettle`) rather than
+a single long `pump`.
 
 ## Driving the tour yourself
 
@@ -706,6 +847,12 @@ The GIFs above were recorded from that app. It shows:
   the Sessions tab, and show the announcement; a beacon on the schedule; and a
   help button in the header listing three guides. You → Data → Reset brings
   all of them back.
+- **New in 0.6** (lab): "Type to go" waits for two letters in the search
+  field; "Skip if used" drops the steps for search, the schedule, and Start
+  session once you have used them; "Next page" carries a tour onto the
+  Sessions page; "Tap hint" shows the hand on Start session; and "What's new"
+  pretends Still just updated from 1.2 to 1.4. At launch Still calls
+  `showWhatsNew` for real, so a fresh install sees nothing.
 - An announcement sheet ("Widgets are ready" on the You tab).
 - A Sessions tab for lazy lists with `prepare` and scroll-follow.
 - [`example/test/tour_keys_test.dart`](example/test/tour_keys_test.dart):
@@ -719,8 +866,8 @@ flutter run
 
 ## Looking ahead
 
-The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 0.6 adds What's
-New and conditional steps, and 1.0 freezes the API.
+The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 1.0 freezes the
+API, moves to Flutter 3.47, and adds golden tests.
 
 ## License
 

@@ -18,6 +18,7 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
   OvermarkRoute({
     required this.steps,
     required this.initialIndex,
+    this.lowestIndex = 0,
     required this.theme,
     required this.labels,
     required this.config,
@@ -27,6 +28,7 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
     this.onFinish,
     this.onActionCompleted,
     this.onEvent,
+    this.onNavigate,
     this.tourId,
     super.settings,
   }) : _blockSemantics = ValueNotifier<bool>(
@@ -38,6 +40,10 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
 
   /// Index of the first ready step.
   final int initialIndex;
+
+  /// The lowest step Back can reach: 0 for the first route of a tour, and
+  /// the first step on the new page after a step navigated.
+  final int lowestIndex;
 
   /// Unresolved visual configuration.
   final OvermarkTheme theme;
@@ -68,6 +74,11 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
 
   /// Receives step-level [OvermarkEvent]s.
   final OvermarkEventCallback? onEvent;
+
+  /// Called with the index of a step that opens another page, just before
+  /// this route closes so the page can open; the tour continues in a new
+  /// route.
+  final ValueChanged<int>? onNavigate;
 
   /// Id reported on events when the tour was started with `showOnce`.
   final String? tourId;
@@ -119,6 +130,7 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
     return OvermarkOverlay(
       steps: steps,
       initialIndex: initialIndex,
+      lowestIndex: lowestIndex,
       theme: theme,
       labels: labels,
       config: config,
@@ -134,6 +146,10 @@ class OvermarkRoute extends PopupRoute<OvermarkOutcome> {
       },
       onClose: (OvermarkOutcome outcome) {
         if (isActive) navigator?.pop(outcome);
+      },
+      onNavigate: (int index) {
+        onNavigate?.call(index);
+        if (isActive) navigator?.pop();
       },
     );
   }

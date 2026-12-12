@@ -24,6 +24,11 @@ class OvermarkLab extends StatefulWidget {
     required this.onLabels,
     required this.onAnchors,
     required this.onQueue,
+    required this.onInput,
+    required this.onSkipIfUsed,
+    required this.onNextPage,
+    required this.onTapHint,
+    required this.onWhatsNew,
     super.key,
   });
 
@@ -40,6 +45,11 @@ class OvermarkLab extends StatefulWidget {
   final VoidCallback onLabels;
   final VoidCallback onAnchors;
   final VoidCallback onQueue;
+  final VoidCallback onInput;
+  final VoidCallback onSkipIfUsed;
+  final VoidCallback onNextPage;
+  final VoidCallback onTapHint;
+  final VoidCallback onWhatsNew;
 
   @override
   State<OvermarkLab> createState() => _OvermarkLabState();
@@ -169,6 +179,37 @@ class _OvermarkLabState extends State<OvermarkLab> {
                                   label: 'Lock back',
                                   hint: 'Gesture blocked',
                                   onTap: widget.onLockBack,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            LabSection(
+                              label: 'New in 0.6',
+                              children: <Widget>[
+                                LabTile(
+                                  label: 'Type to go',
+                                  hint: 'Input step',
+                                  onTap: widget.onInput,
+                                ),
+                                LabTile(
+                                  label: 'Skip if used',
+                                  hint: 'Knows you',
+                                  onTap: widget.onSkipIfUsed,
+                                ),
+                                LabTile(
+                                  label: 'Next page',
+                                  hint: 'Tour follows',
+                                  onTap: widget.onNextPage,
+                                ),
+                                LabTile(
+                                  label: 'Tap hint',
+                                  hint: 'Hand on Start',
+                                  onTap: widget.onTapHint,
+                                ),
+                                LabTile(
+                                  label: "What's new",
+                                  hint: '1.2 → 1.4',
+                                  onTap: widget.onWhatsNew,
                                 ),
                               ],
                             ),

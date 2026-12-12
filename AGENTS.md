@@ -51,6 +51,13 @@ external service — it is a pure client-side Flutter library.
   app in `MediaQuery(disableAnimations: true)` (see `_app` in
   `test/overmark_help_test.dart`) or pump fixed durations. The Still example's
   Focus tab has a beacon, so the same applies to tests that pump `HomePage`.
+- **`OvermarkTheme(tapHint: true)` animates the same way** during action
+  steps. Tests for `navigate` steps must pump frames (`pumpAndSettle` or a
+  loop of short pumps, see `_run` in `test/overmark_smart_test.dart`): the
+  tour waits for the page transition to stop moving, frame by frame.
+- **Still calls `Overmark.showWhatsNew` at launch** (after the first-run
+  announcement). A fresh install records the releases and shows nothing; the
+  lab's "What's new" demo resets them to fake an update.
 - Flutter web text can momentarily appear blank during a card's slide/fade
   transition; the text renders once the step settles (verify with a still
   screenshot, not a mid-animation frame).
