@@ -1,0 +1,26 @@
+name: overmark_prefs
+description: >-
+  shared_preferences storage for Overmark, so once-only tours and
+  announcements stay shown across app launches.
+version: 0.4.0
+repository: https://github.com/Firdan16/overmark/tree/main/packages/overmark_prefs
+issue_tracker: https://github.com/Firdan16/overmark/issues
+topics:
+  - onboarding
+  - coach-marks
+  - shared-preferences
+
+environment:
+  sdk: ^3.6.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  overmark: ^0.4.0
+  shared_preferences: ^2.2.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter

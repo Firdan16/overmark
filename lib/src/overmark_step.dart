@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'overmark_anchor.dart';
 import 'overmark_event.dart';
 
 /// The shape of the spotlight cut-out drawn around a step's anchor.
@@ -95,15 +96,27 @@ typedef OvermarkCardBuilder = Widget Function(
 @immutable
 class OvermarkFocus {
   /// Creates a secondary focus target.
+  ///
+  /// Name the target with [anchorKey] or [anchorId] (exactly one).
   const OvermarkFocus({
-    required this.anchorKey,
+    this.anchorKey,
+    this.anchorId,
     this.shape,
     this.radius,
     this.padding,
-  });
+  }) : assert(
+          (anchorKey == null) != (anchorId == null),
+          'Pass exactly one of anchorKey or anchorId.',
+        );
 
-  /// Key attached to the secondary widget.
-  final GlobalKey anchorKey;
+  /// Key attached to the secondary widget, when it is not an [OvermarkAnchor].
+  final GlobalKey? anchorKey;
+
+  /// Id of the [OvermarkAnchor] wrapping the secondary widget.
+  final String? anchorId;
+
+  /// The secondary widget's context, or null while it is not mounted.
+  BuildContext? get anchorContext => _anchorContext(anchorKey, anchorId);
 
   /// Overrides the spotlight shape for this focus only.
   final OvermarkShape? shape;
@@ -115,13 +128,21 @@ class OvermarkFocus {
   final EdgeInsets? padding;
 
   /// Resolves bounds, or null when the anchor is not laid out.
-  Rect? resolveRect({RenderObject? ancestor}) {
-    final context = anchorKey.currentContext;
-    if (context == null) return null;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
-    return box.localToGlobal(Offset.zero, ancestor: ancestor) & box.size;
-  }
+  Rect? resolveRect({RenderObject? ancestor}) =>
+      _resolveRect(anchorContext, ancestor);
+}
+
+BuildContext? _anchorContext(GlobalKey? key, String? id) {
+  if (key != null) return key.currentContext;
+  if (id != null) return OvermarkAnchorRegistry.instance.contextOf(id);
+  return null;
+}
+
+Rect? _resolveRect(BuildContext? context, RenderObject? ancestor) {
+  if (context == null) return null;
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+  return box.localToGlobal(Offset.zero, ancestor: ancestor) & box.size;
 }
 
 /// One highlighted element of a tour.
@@ -133,9 +154,12 @@ class OvermarkFocus {
 class OvermarkStep {
   /// Creates a tour step.
   ///
-  /// At least one of [title], [message], or [cardBuilder] must be provided.
+  /// Name the highlighted widget with [anchorKey] or [anchorId] (exactly
+  /// one). At least one of [title], [message], or [cardBuilder] must be
+  /// provided.
   const OvermarkStep({
-    required this.anchorKey,
+    this.anchorKey,
+    this.anchorId,
     this.id,
     this.title,
     this.message,
@@ -147,13 +171,27 @@ class OvermarkStep {
     this.prepare,
     this.readinessTimeout,
     this.secondaryFocus = const <OvermarkFocus>[],
-  }) : assert(
+  })  : assert(
           title != null || message != null || cardBuilder != null,
           'Provide a title, a message, or a cardBuilder.',
+        ),
+        assert(
+          (anchorKey == null) != (anchorId == null),
+          'Pass exactly one of anchorKey or anchorId.',
         );
 
-  /// Key attached to the widget this step highlights.
-  final GlobalKey anchorKey;
+  /// Key attached to the widget this step highlights, when it is not wrapped
+  /// in an [OvermarkAnchor].
+  final GlobalKey? anchorKey;
+
+  /// Id of the [OvermarkAnchor] wrapping the widget this step highlights.
+  ///
+  /// On an [OvermarkStepGate.action] step, tapping that anchor completes the
+  /// step (see [OvermarkAnchor.completesAction]).
+  final String? anchorId;
+
+  /// The highlighted widget's context, or null while it is not mounted.
+  BuildContext? get anchorContext => _anchorContext(anchorKey, anchorId);
 
   /// Optional stable name for this step, reported in [OvermarkEvent.stepId].
   ///
@@ -197,11 +235,6 @@ class OvermarkStep {
   ///
   /// Pass [ancestor] to receive coordinates relative to that render object
   /// rather than the global coordinate space.
-  Rect? resolveRect({RenderObject? ancestor}) {
-    final context = anchorKey.currentContext;
-    if (context == null) return null;
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
-    return box.localToGlobal(Offset.zero, ancestor: ancestor) & box.size;
-  }
+  Rect? resolveRect({RenderObject? ancestor}) =>
+      _resolveRect(anchorContext, ancestor);
 }

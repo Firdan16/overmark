@@ -33,3 +33,4 @@ example/pubspec.lock
 **/build/
 /coverage/
 ROADMAP.md
+packages/*/pubspec.lock

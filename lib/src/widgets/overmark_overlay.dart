@@ -6,6 +6,7 @@ import '../flutter_material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../overmark_anchor.dart';
 import '../overmark_config.dart';
 import '../overmark_controller.dart';
 import '../overmark_event.dart';
@@ -139,6 +140,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
     WidgetsBinding.instance.addObserver(this);
     final controller = widget.controller;
     if (controller != null) attachOvermarkController(controller, this);
+    OvermarkAnchorRegistry.instance.addTapListener(_onAnchorTapped);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _onStepShown();
     });
@@ -163,6 +165,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
   @override
   void dispose() {
     _closed = true;
+    OvermarkAnchorRegistry.instance.removeTapListener(_onAnchorTapped);
     WidgetsBinding.instance.removeObserver(this);
     _pulse?.dispose();
     _pulse = null;
@@ -249,6 +252,13 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
       widget.onActionCompleted?.call();
     }
     unawaited(_go(1));
+  }
+
+  /// An [OvermarkAnchor] was tapped; finish the action step it belongs to.
+  void _onAnchorTapped(String id) {
+    if (_closed || !_isAwaitingAction) return;
+    if (widget.steps[_index].anchorId != id) return;
+    completeAction();
   }
 
   void _handleScroll() {
@@ -411,7 +421,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
   }
 
   void _attachScrollPosition() {
-    final anchorContext = widget.steps[_index].anchorKey.currentContext;
+    final anchorContext = widget.steps[_index].anchorContext;
     final position = anchorContext == null
         ? null
         : Scrollable.maybeOf(anchorContext)?.position;
@@ -439,7 +449,7 @@ class _OvermarkOverlayState extends State<OvermarkOverlay>
 
   Future<void> _ensureVisible() async {
     if (!widget.config.ensureVisible || !mounted) return;
-    final anchorContext = widget.steps[_index].anchorKey.currentContext;
+    final anchorContext = widget.steps[_index].anchorContext;
     if (anchorContext == null) return;
 
     final rect = widget.steps[_index].resolveRect();

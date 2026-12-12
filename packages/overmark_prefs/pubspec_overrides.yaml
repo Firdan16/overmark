@@ -1,0 +1,4 @@
+# Develop against the overmark next door. Not published (see .pubignore).
+dependency_overrides:
+  overmark:
+    path: ../..

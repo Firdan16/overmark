@@ -12,7 +12,8 @@ dependencies:
     sdk: flutter
   overmark:
     path: ../
-  shared_preferences: ^2.2.0
+  overmark_prefs:
+    path: ../packages/overmark_prefs
 
 dev_dependencies:
   flutter_lints: ^4.0.0
@@ -21,3 +22,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+# overmark_prefs asks for overmark from pub.dev; use the one in this repo.
+dependency_overrides:
+  overmark:
+    path: ../

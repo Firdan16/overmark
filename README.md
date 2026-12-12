@@ -27,9 +27,11 @@ the user actually taps the highlighted control.
 
 - **No dependencies.** Just Flutter. Nothing is pulled into your app.
 - **Teach by doing.** Action steps pass taps through the hole to the real
-  widget and wait for `completeAction`.
+  widget; with an `OvermarkAnchor` the tap itself finishes the step.
 - **Whisper when you need it.** Soft, non-blocking tips that do not freeze the
   rest of the UI.
+- **Never two at once.** Tours and announcements share one slot; a busy call
+  can skip or wait its turn in a priority queue.
 - **Fits any theme.** Every colour and text style falls back to the ambient
   `ThemeData`, so the default look is neutral in light and dark alike.
 - **Customisable to the pixel.** Restyle through `OvermarkTheme`, or replace the
@@ -47,53 +49,103 @@ the user actually taps the highlighted control.
 
 ```yaml
 dependencies:
-  overmark: ^0.3.0
+  overmark: ^0.4.0
+  overmark_prefs: ^0.4.0 # optional: remember tours across launches
 ```
 
 ## Quick start
 
-Attach a `GlobalKey` to each widget you want to highlight, then start a tour.
+Wrap what you want to highlight in an `OvermarkAnchor`, then start a tour:
 
 ```dart
-import 'package:overmark/overmark.dart';
+OvermarkAnchor(id: 'search', child: SearchBar(onTap: openSearch));
+OvermarkAnchor(id: 'start', child: FilledButton(onPressed: start, child: const Text('Start')));
 
+await Overmark.showOnce(
+  context,
+  tourId: 'home_tour_v1',
+  steps: const <OvermarkStep>[
+    OvermarkStep(anchorId: 'search', title: 'Find anything', message: 'Projects, notes, sessions.'),
+    OvermarkStep(anchorId: 'start', title: 'Start a session', gate: OvermarkStepGate.action),
+  ],
+);
+```
+
+The second step waits until the user taps Start; the button still runs
+`start` as usual. `showOnce` returns `notShown` on later calls, and the
+outcome is otherwise `completed`, `skipped`, or `dismissed`.
+
+Steps whose anchors are not mounted yet are waited on (see readiness below).
+If nothing becomes ready in time, the tour is not shown.
+
+### App-wide defaults
+
+Put an `OvermarkScope` above your app once, so every call shares the same
+look, copy, storage, and queueing:
+
+```dart
+OvermarkScope(
+  theme: OvermarkTheme(buttonColor: brandBlue),
+  labels: const OvermarkLabels(next: 'Lanjut', done: 'Selesai'),
+  storage: PrefsOvermarkStorage(),                         // overmark_prefs
+  announcementStorage: PrefsOvermarkAnnouncementStorage(), // overmark_prefs
+  whenBusy: OvermarkWhenBusy.queue,
+  child: MaterialApp(home: const HomePage()),
+)
+```
+
+A value passed to a call wins over the scope, and the scope wins over the
+package defaults. Scopes do not merge: a nested scope replaces the outer one
+for its subtree.
+
+### Anchors: ids or GlobalKeys
+
+`OvermarkAnchor(id: ...)` and `OvermarkStep(anchorId: ...)` are the short
+form. A `GlobalKey` still works, and each step takes exactly one of the two:
+
+```dart
 final GlobalKey searchKey = GlobalKey();
-final GlobalKey shelfKey = GlobalKey();
-
-// ...
-
 TextField(key: searchKey);
 
-// ...
+OvermarkStep(anchorKey: searchKey, title: 'Find your next book');
+```
 
-final OvermarkOutcome outcome = await Overmark.show(
+Ids only need to be unique among the anchors on screen; if two mounted
+anchors share one, the most recently mounted is used. `OvermarkFocus` (extra
+dimmed holes) accepts `anchorId` too.
+
+## Action step recipe
+
+Use an action gate when the user should press the real control, not Next.
+With an anchor there is nothing to wire: a tap on the anchor completes the
+step.
+
+```dart
+OvermarkAnchor(
+  id: 'start',
+  child: FilledButton(onPressed: startTimer, child: const Text('Start')),
+);
+
+await Overmark.show(
   context,
-  steps: <OvermarkStep>[
+  steps: const <OvermarkStep>[
     OvermarkStep(
-      anchorKey: searchKey,
-      title: 'Find your next book',
-      message: 'Search by title, author, or topic.',
-    ),
-    OvermarkStep(
-      anchorKey: shelfKey,
-      title: 'Tap any cover',
-      message: 'Every book is a short visual summary.',
+      anchorId: 'start',
+      title: 'Start a session',
+      message: 'Tap Start to begin.',
+      gate: OvermarkStepGate.action,
     ),
   ],
 );
 ```
 
-Steps whose anchors are not mounted yet are waited on (see readiness below).
-If nothing becomes ready in time, the tour is not shown.
-
-`outcome` is one of `completed`, `skipped`, `dismissed`, or `notShown`.
-
-## Action step recipe
-
-Use an action gate when the user should press the real control — not Next.
+A drag or scroll that starts on the anchor does not count as a tap. When the
+action should only count later (say, after a confirm dialog), use
+`OvermarkAnchor(completesAction: false, ...)` and call
+`controller.completeAction()` yourself, which is also how it works with a
+`GlobalKey` anchor:
 
 ```dart
-final GlobalKey startKey = GlobalKey();
 final OvermarkController controller = OvermarkController();
 
 FilledButton(
@@ -105,24 +157,12 @@ FilledButton(
   child: const Text('Start'),
 );
 
-await Overmark.show(
-  context,
-  controller: controller,
-  steps: <OvermarkStep>[
-    OvermarkStep(
-      anchorKey: startKey,
-      title: 'Start a session',
-      message: 'Tap Start to begin.',
-      gate: OvermarkStepGate.action,
-    ),
-  ],
-);
+await Overmark.show(context, controller: controller, steps: steps);
 ```
 
 While the gate is open, the hole passes taps through to the button, Next is
-hidden, and `controller.next()` is a no-op. Call `completeAction` from the
-control's `onPressed` / `onTap` after your real work. Skip, Back, and
-`finish()` still work.
+hidden, and `controller.next()` is a no-op. Skip, Back, and `finish()` still
+work.
 
 ## Readiness & lazy lists
 
@@ -143,13 +183,17 @@ OvermarkStep(
 )
 ```
 
+A lazy list unmounts rows that are far off screen, so their anchors are not
+found until the list scrolls back; `prepare` is where to do that scroll.
 Configure timeouts on `OvermarkConfig` (`readinessTimeout`,
-`readinessInterval`) or per step with `readinessTimeout`.
+`readinessInterval`) or per step with `readinessTimeout`. In debug builds
+Overmark prints a reminder when a tour has more than five steps; long tours
+are usually abandoned half way.
 
 ## Show it only once
 
-`showOnce` is the usual first-run pattern. Without a storage it remembers for the
-current launch only:
+`showOnce` is the usual first-run pattern. Without a storage it remembers for
+the current launch only:
 
 ```dart
 await Overmark.showOnce(
@@ -159,21 +203,11 @@ await Overmark.showOnce(
 );
 ```
 
-To remember across launches, hand it somewhere to write. Overmark has no
-dependencies, so the adapter lives in your app — with `shared_preferences` it is
-six lines:
+To remember across launches, add the
+[`overmark_prefs`](packages/overmark_prefs) package and pass its storage, or
+set it once on an `OvermarkScope`:
 
 ```dart
-class PrefsOvermarkStorage implements OvermarkStorage {
-  @override
-  Future<bool> hasShown(String tourId) async =>
-      (await SharedPreferences.getInstance()).getBool('tour_$tourId') ?? false;
-
-  @override
-  Future<void> markShown(String tourId) async =>
-      (await SharedPreferences.getInstance()).setBool('tour_$tourId', true);
-}
-
 await Overmark.showOnce(
   context,
   tourId: 'home_tour_v1',
@@ -181,6 +215,13 @@ await Overmark.showOnce(
   steps: steps,
 );
 ```
+
+`PrefsOvermarkStorage().reset('home_tour_v1')` forgets a tour again, for a
+"Replay tips" setting. Any other store works too: implement
+`OvermarkStorage` (two methods, `hasShown` and `markShown`).
+
+A second `showOnce` for the same `tourId` while the first is still queued or
+showing returns `notShown`.
 
 ### Mark policy
 
@@ -188,14 +229,13 @@ await Overmark.showOnce(
 | --- | --- |
 | `onStart` (default) | After the first step is ready, just before the route is pushed |
 | `onComplete` | Only when the outcome is `completed` |
-| `onAction` | On the first `completeAction` (or on complete if there is no action step) |
+| `onAction` | On the first completed action step (or on complete if there is no action step) |
 
 ```dart
 await Overmark.showOnce(
   context,
   tourId: 'home_tour_v1',
   markPolicy: OvermarkMarkPolicy.onComplete,
-  storage: PrefsOvermarkStorage(),
   steps: steps,
 );
 ```
@@ -453,13 +493,38 @@ controller.finish();
 Callbacks are available too: `onStepChanged`, `onSkip`, `onFinish`, and
 `onEvent`.
 
-## One at a time
+## One at a time, or in line
 
-Only one tour or announcement shows at once. A call made while another is
-showing, or while another is still waiting for its first anchor, returns
-`OvermarkOutcome.notShown` (or `OvermarkAnnouncementOutcome.notShown`), and
-`showOnce` leaves that tour unmarked so it can run later. Check
-`Overmark.isShowing` if you need to know before calling.
+Only one tour or announcement shows at once. What happens to a call made
+while another is up, or still waiting for its first anchor, depends on
+`whenBusy` (per call, or on the `OvermarkScope`):
+
+| `whenBusy` | A busy call |
+| --- | --- |
+| `OvermarkWhenBusy.skip` (default) | Returns `notShown` straight away, as in 0.3 |
+| `OvermarkWhenBusy.queue` | Waits its turn and shows when everything ahead has closed |
+
+```dart
+// Release notes can wait for the first-run tour to finish.
+Overmark.showAnnouncementOnce(
+  context,
+  announcement: whatsNew,
+  whenBusy: OvermarkWhenBusy.queue,
+  priority: -1,
+);
+```
+
+`priority` orders the waiting line: higher first, ties in call order. It does
+not interrupt what is already showing, and the first call to find the slot
+free takes it, so when two calls race (both waiting on storage, say), start
+the one that must come first and queue the other. `showOnce` checks its
+storage again when its turn comes, so a tour marked shown in the meantime is
+skipped.
+
+`Overmark.isShowing` says whether a tour is on screen, `Overmark.isBusy`
+whether anything holds the slot, and `Overmark.queueLength` how many calls are
+waiting. `Overmark.clearQueue()` drops the waiting calls (they return
+`notShown`), for example on sign-out.
 
 ## Version support
 
@@ -481,8 +546,16 @@ will make the move and raise the minimum to Flutter 3.47.
 A runnable demo lives in [`example/`](example) (**Still** — a focus timer).
 The GIFs above were recorded from that app. It shows:
 
-- A first-run tour with an action step (`showOnce` with a
-  `shared_preferences` storage adapter).
+- An `OvermarkScope` in `app.dart` with `overmark_prefs` storage and a
+  queue, so the first-run tour and the "Widgets are ready" announcement never
+  collide.
+- **Anchor ids** (lab, New in 0.4): a tour over `OvermarkAnchor` ids whose
+  action step ends when Start session is tapped, with no `completeAction`
+  wiring.
+- **Queue** (lab, New in 0.4): two tours and an announcement asked for at
+  once, shown in priority order.
+- A first-run tour with an action step, built with `GlobalKey`s to show the
+  older style still works.
 - Lab demos for whisper mode, action steps, a custom dark card, no leader
   line, a locked back gesture, and the `onComplete` / `onAction` mark
   policies.
@@ -493,7 +566,8 @@ The GIFs above were recorded from that app. It shows:
 - An announcement sheet ("Widgets are ready" on the You tab).
 - A Sessions tab for lazy lists with `prepare` and scroll-follow.
 - [`example/test/tour_keys_test.dart`](example/test/tour_keys_test.dart):
-  a widget test that drives a tour with `OvermarkKeys` and checks its events.
+  widget tests that drive a tour with `OvermarkKeys`, check its events, and
+  use a scope with anchor ids.
 
 ```sh
 cd example
@@ -502,11 +576,9 @@ flutter run
 
 ## Looking ahead
 
-The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 0.4 trims the API
-(`OvermarkScope`, id-based anchors, one queue for tours and announcements),
-0.5 adds help that stays after day one (beacons, an onboarding checklist, a
-tour launcher), 0.6 adds What's New and conditional steps, and 1.0 freezes the
-API.
+The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 0.5 adds help
+that stays after day one (beacons, an onboarding checklist, a tour launcher),
+0.6 adds What's New and conditional steps, and 1.0 freezes the API.
 
 ## License
 

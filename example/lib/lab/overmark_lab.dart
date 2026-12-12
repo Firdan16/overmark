@@ -22,6 +22,8 @@ class OvermarkLab extends StatefulWidget {
     required this.onWhisper,
     required this.onEvents,
     required this.onLabels,
+    required this.onAnchors,
+    required this.onQueue,
     super.key,
   });
 
@@ -36,6 +38,8 @@ class OvermarkLab extends StatefulWidget {
   final VoidCallback onWhisper;
   final VoidCallback onEvents;
   final VoidCallback onLabels;
+  final VoidCallback onAnchors;
+  final VoidCallback onQueue;
 
   @override
   State<OvermarkLab> createState() => _OvermarkLabState();
@@ -165,6 +169,22 @@ class _OvermarkLabState extends State<OvermarkLab> {
                                   label: 'Lock back',
                                   hint: 'Gesture blocked',
                                   onTap: widget.onLockBack,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            LabSection(
+                              label: 'New in 0.4',
+                              children: <Widget>[
+                                LabTile(
+                                  label: 'Anchor ids',
+                                  hint: 'Tap finishes',
+                                  onTap: widget.onAnchors,
+                                ),
+                                LabTile(
+                                  label: 'Queue',
+                                  hint: 'Priority order',
+                                  onTap: widget.onQueue,
                                 ),
                               ],
                             ),
