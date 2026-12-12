@@ -47,6 +47,11 @@ class FocusTab extends StatelessWidget {
     required this.onAnchors,
     required this.onQueue,
     required this.onOpenWidgets,
+    required this.checklist,
+    required this.checklistItems,
+    required this.guides,
+    required this.onChecklistDone,
+    this.onGuideOutcome,
     super.key,
   });
 
@@ -83,6 +88,17 @@ class FocusTab extends StatelessWidget {
   final VoidCallback onQueue;
   final VoidCallback onOpenWidgets;
 
+  /// 0.5: onboarding checklist progress, ticked from home_page as well.
+  final OvermarkChecklistController checklist;
+  final List<OvermarkChecklistItem> checklistItems;
+
+  /// 0.5: guides the help button in the header lists.
+  final List<OvermarkLauncherEntry> guides;
+  final VoidCallback onChecklistDone;
+
+  /// How a guide picked from the help button ended.
+  final ValueChanged<OvermarkOutcome>? onGuideOutcome;
+
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
@@ -107,6 +123,12 @@ class FocusTab extends StatelessWidget {
                     running: running,
                     pulse: statusPulse,
                     reduceMotion: reduceMotion,
+                  ),
+                  const Spacer(),
+                  // 0.5: users can start any guide themselves.
+                  OvermarkLauncherButton(
+                    entries: guides,
+                    onOutcome: onGuideOutcome,
                   ),
                 ],
               ),
@@ -221,32 +243,39 @@ class FocusTab extends StatelessWidget {
                         enter: enter,
                       ),
                       const SizedBox(height: 16),
-                      SizedBox(
-                        key: scheduleKey,
-                        height: 118,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: today.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 10),
-                          itemBuilder: (BuildContext context, int index) {
-                            final double delay =
-                                0.32 + (index * 0.05).clamp(0.0, 0.25);
-                            return FadeSlide(
-                              animation: reduceMotion
-                                  ? const AlwaysStoppedAnimation<double>(1)
-                                  : stagger(
-                                      delay,
-                                      (delay + 0.28).clamp(0.0, 1.0),
-                                    ),
-                              child: ScheduleTile(
-                                block: today[index],
-                                selected: index == activeBlock,
-                                dark: dark,
-                                onTap: () => onSelectBlock(index),
-                              ),
-                            );
-                          },
+                      // 0.5: a beacon until the user taps a block (or the
+                      // dot, which explains it in a whisper tip).
+                      OvermarkBeacon(
+                        id: 'schedule_blocks_v1',
+                        title: 'Load a block',
+                        message: 'Tap any block to load it into the timer.',
+                        child: SizedBox(
+                          key: scheduleKey,
+                          height: 118,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: today.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(width: 10),
+                            itemBuilder: (BuildContext context, int index) {
+                              final double delay =
+                                  0.32 + (index * 0.05).clamp(0.0, 0.25);
+                              return FadeSlide(
+                                animation: reduceMotion
+                                    ? const AlwaysStoppedAnimation<double>(1)
+                                    : stagger(
+                                        delay,
+                                        (delay + 0.28).clamp(0.0, 1.0),
+                                      ),
+                                child: ScheduleTile(
+                                  block: today[index],
+                                  selected: index == activeBlock,
+                                  dark: dark,
+                                  onTap: () => onSelectBlock(index),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                     ],
@@ -264,7 +293,16 @@ class FocusTab extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 24),
+                // 0.5: onboarding checklist; it collapses once all done.
+                OvermarkChecklist(
+                  controller: checklist,
+                  title: 'Get started with Still',
+                  items: checklistItems,
+                  hideWhenDone: true,
+                  onAllDone: onChecklistDone,
+                ),
+                const SizedBox(height: 16),
                 FadeSlide(
                   animation: reduceMotion
                       ? const AlwaysStoppedAnimation<double>(1)

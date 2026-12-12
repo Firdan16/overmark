@@ -20,11 +20,15 @@ class PreferencesTab extends StatefulWidget {
   const PreferencesTab({
     required this.onToggleBrightness,
     required this.storage,
+    this.onResetHelp,
     super.key,
   });
 
   final VoidCallback onToggleBrightness;
   final PrefsOvermarkStorage storage;
+
+  /// Also resets the onboarding checklist and beacons (0.5).
+  final Future<void> Function()? onResetHelp;
 
   @override
   State<PreferencesTab> createState() => _PreferencesTabState();
@@ -171,10 +175,13 @@ class _PreferencesTabState extends State<PreferencesTab>
     await widget.storage.reset(HomeTourDemos.tourId);
     await widget.storage.reset(HomeTourDemos.markCompleteId);
     await widget.storage.reset(HomeTourDemos.markActionId);
+    await widget.onResetHelp?.call();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Coaching flags cleared. Tours can play again.'),
+        content: const Text(
+          'Coaching cleared. Tours, the checklist, and tips are back.',
+        ),
         margin: GlassNavMetrics.snackBarMargin(context),
       ),
     );
@@ -339,7 +346,7 @@ class _PreferencesTabState extends State<PreferencesTab>
               children: <Widget>[
                 _ActionRow(
                   title: 'Reset coaching history',
-                  subtitle: 'Clear once-only flags so tours can replay',
+                  subtitle: 'Replay tours, the checklist, and tips',
                   onTap: _clearCoachingFlags,
                 ),
               ],

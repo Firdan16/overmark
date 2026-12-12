@@ -13,6 +13,10 @@ class OvermarkLabels {
     this.done = 'Got it',
     this.tour = 'Guided tour',
     this.stepProgress = 'Step {current} of {total}',
+    this.beacon = 'New: {title}',
+    this.checklistProgress = '{done} of {total} done',
+    this.launcherTitle = 'Guides',
+    this.seen = 'Seen',
   });
 
   /// Label of the advance button on every step but the last.
@@ -36,6 +40,30 @@ class OvermarkLabels {
   /// with the number of steps, so translations can reorder them.
   final String stepProgress;
 
+  /// What screen readers say for an `OvermarkBeacon`; `{title}` is replaced
+  /// with the beacon's title.
+  final String beacon;
+
+  /// Progress line of an `OvermarkChecklist`; `{done}` and `{total}` are
+  /// replaced with counts.
+  final String checklistProgress;
+
+  /// Heading of the sheet `Overmark.showLauncher` opens.
+  final String launcherTitle;
+
+  /// Badge on a launcher entry whose tour has been seen.
+  final String seen;
+
+  /// Resolves [beacon] for a beacon titled [title].
+  String beaconLabel(String title) => beacon.replaceAll('{title}', title);
+
+  /// Resolves [checklistProgress] for [done] of [total] items.
+  String checklist(int done, int total) {
+    return checklistProgress
+        .replaceAll('{done}', '$done')
+        .replaceAll('{total}', '$total');
+  }
+
   /// Resolves [stepProgress] for the zero-based [index] of [count] steps.
   String progress(int index, int count) {
     return stepProgress
@@ -51,6 +79,10 @@ class OvermarkLabels {
     String? done,
     String? tour,
     String? stepProgress,
+    String? beacon,
+    String? checklistProgress,
+    String? launcherTitle,
+    String? seen,
   }) {
     return OvermarkLabels(
       next: next ?? this.next,
@@ -59,6 +91,10 @@ class OvermarkLabels {
       done: done ?? this.done,
       tour: tour ?? this.tour,
       stepProgress: stepProgress ?? this.stepProgress,
+      beacon: beacon ?? this.beacon,
+      checklistProgress: checklistProgress ?? this.checklistProgress,
+      launcherTitle: launcherTitle ?? this.launcherTitle,
+      seen: seen ?? this.seen,
     );
   }
 }

@@ -46,6 +46,11 @@ external service — it is a pure client-side Flutter library.
   Android SDK and missing Linux desktop deps (`ninja-build`, `libgtk-3-dev`). Only
   install those if you specifically need a desktop/Android build; web is
   sufficient for running and demoing the example.
+- **`OvermarkBeacon` pulses forever** while its dot is visible, so
+  `pumpAndSettle` times out in any widget test that shows one. Wrap the test
+  app in `MediaQuery(disableAnimations: true)` (see `_app` in
+  `test/overmark_help_test.dart`) or pump fixed durations. The Still example's
+  Focus tab has a beacon, so the same applies to tests that pump `HomePage`.
 - Flutter web text can momentarily appear blank during a card's slide/fade
   transition; the text renders once the step settles (verify with a still
   screenshot, not a mid-animation frame).

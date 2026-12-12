@@ -32,6 +32,8 @@ the user actually taps the highlighted control.
   rest of the UI.
 - **Never two at once.** Tours and announcements share one slot; a busy call
   can skip or wait its turn in a priority queue.
+- **Help that stays.** After day one, a pulsing beacon, an onboarding
+  checklist, and a guides button keep help one tap away.
 - **Fits any theme.** Every colour and text style falls back to the ambient
   `ThemeData`, so the default look is neutral in light and dark alike.
 - **Customisable to the pixel.** Restyle through `OvermarkTheme`, or replace the
@@ -49,8 +51,8 @@ the user actually taps the highlighted control.
 
 ```yaml
 dependencies:
-  overmark: ^0.4.0
-  overmark_prefs: ^0.4.0 # optional: remember tours across launches
+  overmark: ^0.5.0
+  overmark_prefs: ^0.5.0 # optional: remember tours across launches
 ```
 
 ## Quick start
@@ -398,6 +400,142 @@ await Overmark.showAnnouncementOnce(
 whichever starts second returns `notShown`. Restyle the sheet with
 `OvermarkAnnouncementConfig`.
 
+## Help that stays
+
+Tours teach on day one. These three keep help close after that. They use the
+storage of the surrounding `OvermarkScope` (or one you pass), so progress
+survives restarts with `overmark_prefs`.
+
+### Beacons
+
+`OvermarkBeacon` puts a small pulsing dot on a widget the user has not tried
+yet. Tapping the dot shows a one-step whisper tip about it; tapping the widget
+itself means the user found it, so the dot goes away either way, for good.
+
+```dart
+OvermarkBeacon(
+  id: 'export_v1',
+  title: 'Export',
+  message: 'Share a summary of your week.',
+  child: ExportButton(),
+)
+```
+
+- The dot sits inside the child's corner (`alignment`, default top end), so
+  it scrolls and clips with it. Its tap target is 32px (`tapTargetSize`).
+- `markSeenOnChildTap: false` keeps the dot until the dot itself is tapped;
+  drags and scrolls never count. `enabled: false` hides it, for example
+  until the feature is unlocked.
+- Screen readers hear a button named "New: Export"
+  (`OvermarkLabels.beacon`).
+- If another tour is showing, a tap on the dot does nothing and the dot
+  stays.
+- To bring dots back (a "reset tips" setting), forget their keys and refresh:
+
+  ```dart
+  await storage.forget(OvermarkBeacon.storageKey('export_v1'));
+  OvermarkBeacon.refreshAll();
+  ```
+
+The pulse repeats while the dot is visible (it holds still when the system
+asks for reduced motion), so in widget tests either set
+`MediaQuery(disableAnimations: true)` or pump fixed durations instead of
+`pumpAndSettle`.
+
+### Onboarding checklist
+
+`OvermarkChecklist` is a card of a few tasks with progress. An item can run a
+tour (finishing it ticks the item), do something first with `onStart` (open a
+tab, show a sheet), or wait for the app to tick it when the user really does
+the task.
+
+```dart
+final checklist = OvermarkChecklistController(id: 'onboarding');
+
+OvermarkChecklist(
+  controller: checklist,
+  title: 'Get started',
+  hideWhenDone: true,
+  onAllDone: () => showSnackBar('All set!'),
+  items: <OvermarkChecklistItem>[
+    OvermarkChecklistItem(
+      id: 'tour',
+      title: 'Take the quick tour',
+      icon: Icons.explore_outlined,
+      steps: homeTour,
+    ),
+    const OvermarkChecklistItem(
+      id: 'first_session',
+      title: 'Start your first session',
+      description: 'Ticks itself when you press Start.',
+    ),
+    OvermarkChecklistItem(
+      id: 'history',
+      title: 'Look through your history',
+      onStart: (context) => openHistoryTab(),
+    ),
+  ],
+);
+
+// Wherever the real task happens:
+checklist.complete('first_session');
+```
+
+- Pass an `id` instead of a `controller` when nothing outside the card ticks
+  items. Give the controller a `storage` if you call `complete` before the
+  card is built.
+- An item with `steps` is ticked only when its tour ends `completed`; a
+  skipped tour leaves it open. An item with only `onStart` is yours to tick.
+- `onAllDone` fires once, when the last item is ticked. Loading a checklist
+  that was already complete does not fire it again.
+- `checklist.reset()` unticks everything and, with an
+  `OvermarkForgetfulStorage` (the in-memory default and `overmark_prefs`
+  both are), forgets it in storage too.
+- Each row is read as a checkbox with its state (and as a button when it
+  has `steps` or `onStart`; rows without either are not tappable), and the
+  progress line ("2 of 4 done", `OvermarkLabels.checklistProgress`) is a live
+  region.
+- Restyle with `backgroundColor`, `accentColor`, `radius`, and `padding`.
+
+### Guides launcher
+
+A help button that lists the tours of a screen, so users can replay one any
+time:
+
+```dart
+AppBar(
+  actions: <Widget>[
+    OvermarkLauncherButton(
+      entries: <OvermarkLauncherEntry>[
+        OvermarkLauncherEntry(
+          title: 'Tour of this screen',
+          icon: Icons.explore_outlined,
+          tourId: 'home_tour_v1', // same id as your showOnce call
+          steps: homeTour,
+        ),
+        OvermarkLauncherEntry(
+          title: 'Keyboard shortcuts',
+          onSelected: (context) => showShortcuts(context),
+        ),
+      ],
+    ),
+  ],
+)
+```
+
+`Overmark.showLauncher(context, entries: ...)` opens the same sheet from your
+own button and returns how the picked guide ended (`notShown` if the sheet was
+dismissed). An entry with a `tourId` shows a "Seen" badge once that tour is
+recorded in storage, and finishing it from the launcher records it.
+
+### Storage keys
+
+Beacons and checklists keep their progress in the same `OvermarkStorage` as
+tours, under `beacon:<id>` and `checklist:<checklistId>:<itemId>`, so keep
+tour ids from starting with those prefixes. `InMemoryOvermarkStorage.reset()`
+clears everything at once; with `overmark_prefs`, forget the keys you want
+back (`OvermarkBeacon.storageKey(id)`, `checklist.reset()`).
+
 ## Accessibility
 
 Tours work with TalkBack and VoiceOver out of the box:
@@ -563,6 +701,11 @@ The GIFs above were recorded from that app. It shows:
   reported.
 - **Labels**: a tour in Indonesian, including the step announcement screen
   readers hear (`OvermarkLabels.tour` and `stepProgress`).
+- **Help that stays** (New in 0.5, on the Focus tab): a "Get started with
+  Still" checklist whose items run the tour, wait for the first session, open
+  the Sessions tab, and show the announcement; a beacon on the schedule; and a
+  help button in the header listing three guides. You → Data → Reset brings
+  all of them back.
 - An announcement sheet ("Widgets are ready" on the You tab).
 - A Sessions tab for lazy lists with `prepare` and scroll-follow.
 - [`example/test/tour_keys_test.dart`](example/test/tour_keys_test.dart):
@@ -576,9 +719,8 @@ flutter run
 
 ## Looking ahead
 
-The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 0.5 adds help
-that stays after day one (beacons, an onboarding checklist, a tour launcher),
-0.6 adds What's New and conditional steps, and 1.0 freezes the API.
+The roadmap lives in [`doc/PACKAGES.md`](doc/PACKAGES.md): 0.6 adds What's
+New and conditional steps, and 1.0 freezes the API.
 
 ## License
 

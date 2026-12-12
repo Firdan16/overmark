@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -27,6 +29,11 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   // Same keys as the OvermarkScope's storage in app.dart; kept here so the
   // lab can reset flags.
   final PrefsOvermarkStorage _storage = PrefsOvermarkStorage();
+  late final OvermarkChecklistController _checklist =
+      OvermarkChecklistController(
+    id: HomeTourDemos.checklistId,
+    storage: _storage,
+  );
   final OvermarkController _tourController = OvermarkController();
   bool _announcementScheduled = false;
   final GlobalKey _searchKey = GlobalKey();
@@ -60,6 +67,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       youKey: _youKey,
       focusScroll: _focusScroll,
       onOutcome: _record,
+      onHomeTourCompleted: () => unawaited(_checklist.complete('tour')),
     );
     _enter = AnimationController(
       vsync: this,
@@ -82,6 +90,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _checklist.dispose();
     _focusScroll.dispose();
     _enter.dispose();
     _statusPulse.dispose();
@@ -93,10 +102,15 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     if (_announcementScheduled || !mounted) return;
     _announcementScheduled = true;
     // Storage comes from the OvermarkScope in app.dart.
-    await Overmark.showAnnouncementOnce(
+    final OvermarkAnnouncementOutcome outcome =
+        await Overmark.showAnnouncementOnce(
       context,
       announcement: buildWidgetAnnouncement(),
     );
+    // Seeing it on first run counts as "See what's new" on the checklist.
+    if (outcome != OvermarkAnnouncementOutcome.notShown) {
+      await _checklist.complete('widgets');
+    }
   }
 
   Future<void> _openWidgetAnnouncement() async {
@@ -105,6 +119,39 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       context,
       announcement: buildWidgetAnnouncement(),
     );
+  }
+
+  void _selectTab(int index) {
+    setState(() => _tab = index);
+    // Checklist: visiting Sessions is the task itself.
+    if (index == 1) unawaited(_checklist.complete('sessions'));
+  }
+
+  /// A guide from the header's help button. "Tour of Focus" marks the tour
+  /// as seen when it completes, which also counts for the checklist.
+  Future<void> _onGuideOutcome(OvermarkOutcome outcome) async {
+    _record(outcome);
+    if (outcome != OvermarkOutcome.completed) return;
+    if (await _storage.hasShown(HomeTourDemos.tourId)) {
+      await _checklist.complete('tour');
+    }
+  }
+
+  void _celebrateChecklist() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text("All set. You know your way around Still."),
+        margin: GlassNavMetrics.snackBarMargin(context),
+      ),
+    );
+  }
+
+  /// You → Data → Reset: bring back the checklist and the beacon too.
+  Future<void> _resetHelp() async {
+    await _checklist.reset();
+    await _storage.forget(OvermarkBeacon.storageKey('schedule_blocks_v1'));
+    OvermarkBeacon.refreshAll();
   }
 
   void _record(OvermarkOutcome outcome) {
@@ -189,6 +236,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     setState(() => _ctaPressed = false);
                     _toggleSession();
                     _tourController.completeAction();
+                    if (_running) unawaited(_checklist.complete('session'));
                   },
                   onCtaTapCancel: () => setState(() => _ctaPressed = false),
                   onSelectBlock: _selectBlock,
@@ -205,11 +253,24 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   onAnchors: () => _tours.demoAnchors(context),
                   onQueue: () => _tours.demoQueue(context),
                   onOpenWidgets: _openWidgetAnnouncement,
+                  checklist: _checklist,
+                  checklistItems: _tours.checklistItems(
+                    openSessions: () => _selectTab(1),
+                    openWidgets: () async {
+                      await _openWidgetAnnouncement();
+                      await _checklist.complete('widgets');
+                    },
+                  ),
+                  guides: _tours.guides,
+                  onGuideOutcome: (OvermarkOutcome outcome) =>
+                      unawaited(_onGuideOutcome(outcome)),
+                  onChecklistDone: _celebrateChecklist,
                 ),
                 const LazyListDemoPage(embedded: true),
                 PreferencesTab(
                   onToggleBrightness: widget.onToggleBrightness,
                   storage: _storage,
+                  onResetHelp: _resetHelp,
                 ),
               ],
             ),
@@ -221,7 +282,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
           logKey: _logKey,
           youKey: _youKey,
           onDestinationSelected: (int index) {
-            setState(() => _tab = index);
+            _selectTab(index);
             HapticFeedback.selectionClick();
           },
         ),

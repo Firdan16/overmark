@@ -22,10 +22,14 @@ export 'src/overmark_anchor.dart';
 export 'src/overmark_announcement.dart';
 export 'src/overmark_announcement_config.dart';
 export 'src/overmark_announcement_storage.dart';
+export 'src/overmark_beacon.dart';
+export 'src/overmark_checklist.dart';
 export 'src/overmark_config.dart';
 export 'src/overmark_controller.dart' show OvermarkController;
 export 'src/overmark_event.dart';
 export 'src/overmark_keys.dart';
+export 'src/overmark_launcher.dart'
+    show OvermarkLauncherEntry, OvermarkLauncherButton;
 export 'src/overmark_outcome.dart';
 export 'src/overmark_scope.dart';
 export 'src/overmark_step.dart';

@@ -9,7 +9,9 @@ import 'overmark_announcement_storage.dart';
 import 'overmark_config.dart';
 import 'overmark_controller.dart';
 import 'overmark_event.dart';
+import 'overmark_launcher.dart';
 import 'overmark_outcome.dart';
+import 'overmark_progress.dart';
 import 'overmark_readiness.dart';
 import 'overmark_route.dart';
 import 'overmark_scope.dart';
@@ -19,8 +21,7 @@ import 'overmark_theme.dart';
 
 /// Entry point for showing a spotlight tour.
 abstract final class Overmark {
-  static final InMemoryOvermarkStorage _sessionStorage =
-      InMemoryOvermarkStorage();
+  static final InMemoryOvermarkStorage _sessionStorage = overmarkSessionStorage;
   static final InMemoryOvermarkAnnouncementStorage _announcementSessionStorage =
       InMemoryOvermarkAnnouncementStorage();
 
@@ -382,6 +383,33 @@ abstract final class Overmark {
     } finally {
       _claimed.remove(claim);
     }
+  }
+
+  /// Opens a sheet listing [entries] so the user can start a guide, then
+  /// runs the one they pick and returns how its tour ended (`notShown` when
+  /// the sheet is dismissed or the entry has no tour).
+  ///
+  /// [storage] (falling back to [OvermarkScope.storage]) decides which
+  /// entries with a `tourId` show as seen; [theme], [labels], and [config]
+  /// style the tour, as in [show].
+  static Future<OvermarkOutcome> showLauncher(
+    BuildContext context, {
+    required List<OvermarkLauncherEntry> entries,
+    String? title,
+    OvermarkStorage? storage,
+    OvermarkTheme? theme,
+    OvermarkLabels? labels,
+    OvermarkConfig? config,
+  }) {
+    return showOvermarkLauncher(
+      context,
+      entries: entries,
+      title: title,
+      storage: storage,
+      theme: theme,
+      labels: labels,
+      config: config,
+    );
   }
 
   /// Runs a tour only the first time [tourId] is requested.
