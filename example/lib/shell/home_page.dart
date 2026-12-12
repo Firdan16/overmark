@@ -11,6 +11,7 @@ import '../demos/lazy_list_demo.dart';
 import '../home/focus_tab.dart';
 import '../home/preferences_tab.dart';
 import '../lab/home_tours.dart';
+import '../lab/whats_new_demo.dart';
 import '../lab/widget_announcement_demo.dart';
 import '../theme/still_motion.dart';
 import 'glass_nav_bar.dart';
@@ -43,6 +44,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   final GlobalKey _youKey = GlobalKey();
 
   final ScrollController _focusScroll = ScrollController();
+  final TextEditingController _searchText = TextEditingController();
   late final HomeTourDemos _tours;
   late final AnimationController _enter;
   late final AnimationController _statusPulse;
@@ -67,6 +69,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       youKey: _youKey,
       focusScroll: _focusScroll,
       onOutcome: _record,
+      searchText: _searchText,
       onHomeTourCompleted: () => unawaited(_checklist.complete('tour')),
     );
     _enter = AnimationController(
@@ -85,6 +88,14 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       await _tours.showFirstRun(context);
       if (!mounted) return;
       await _showWidgetAnnouncementOnce();
+      if (!mounted) return;
+      // 0.6: release notes the user missed. A fresh install records them as
+      // seen and shows nothing; the lab's "What's new" fakes an update.
+      await Overmark.showWhatsNew(
+        context,
+        currentVersion: stillVersion,
+        releases: stillReleases(_scheduleKey),
+      );
     });
   }
 
@@ -92,6 +103,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   void dispose() {
     _checklist.dispose();
     _focusScroll.dispose();
+    _searchText.dispose();
     _enter.dispose();
     _statusPulse.dispose();
     _sessionBreath.dispose();
@@ -151,6 +163,15 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   Future<void> _resetHelp() async {
     await _checklist.reset();
     await _storage.forget(OvermarkBeacon.storageKey('schedule_blocks_v1'));
+    // 0.6: forget the usage signals, so "Skip if used" teaches again.
+    for (final String feature in <String>[
+      'search',
+      'schedule',
+      'start_session'
+    ]) {
+      if (!mounted) return;
+      await Overmark.forgetUsed(context, feature, storage: _storage);
+    }
     OvermarkBeacon.refreshAll();
   }
 
@@ -172,6 +193,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   void _selectBlock(int index) {
+    // 0.6: a usage signal; tours with skipIfUsed: 'schedule' skip that step.
+    unawaited(Overmark.markUsed(context, 'schedule'));
     if (index == _activeBlock) return;
     setState(() {
       _activeBlock = index;
@@ -236,7 +259,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     setState(() => _ctaPressed = false);
                     _toggleSession();
                     _tourController.completeAction();
-                    if (_running) unawaited(_checklist.complete('session'));
+                    if (_running) {
+                      unawaited(_checklist.complete('session'));
+                      unawaited(Overmark.markUsed(context, 'start_session'));
+                    }
                   },
                   onCtaTapCancel: () => setState(() => _ctaPressed = false),
                   onSelectBlock: _selectBlock,
@@ -248,6 +274,12 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   onMarkAction: () => _tours.demoMarkAction(context),
                   onCustom: () => _tours.replayCustom(context),
                   onWhisper: () => _tours.demoWhisper(context),
+                  onInput: () => _tours.demoInput(context),
+                  onSkipIfUsed: () => _tours.demoSkipIfUsed(context),
+                  onNextPage: () => _tours.demoNextPage(context),
+                  onTapHint: () => _tours.demoTapHint(context),
+                  onWhatsNew: () => _tours.demoWhatsNew(context),
+                  searchController: _searchText,
                   onEvents: () => _tours.demoEvents(context),
                   onLabels: () => _tours.demoLabels(context),
                   onAnchors: () => _tours.demoAnchors(context),

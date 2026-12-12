@@ -11,8 +11,8 @@ adapter.
 
 ```yaml
 dependencies:
-  overmark: ^0.5.0
-  overmark_prefs: ^0.5.0
+  overmark: ^0.6.0
+  overmark_prefs: ^0.6.0
 ```
 
 ## Use

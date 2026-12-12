@@ -255,9 +255,14 @@ class _LazyListDemoPageState extends State<LazyListDemoPage> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-          child: _FindSessionButton(
-            busy: _tourRunning,
-            onPressed: _runTour,
+          // 0.6: the "Next page" lab demo opens this page as its own route
+          // and highlights this button there.
+          child: OvermarkAnchor(
+            id: widget.embedded ? 'find_deep_focus_tab' : 'find_deep_focus',
+            child: _FindSessionButton(
+              busy: _tourRunning,
+              onPressed: _runTour,
+            ),
           ),
         ),
         Expanded(

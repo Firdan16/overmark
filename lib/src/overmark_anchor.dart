@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/widgets.dart';
 
+import 'overmark_progress.dart';
+import 'overmark_scope.dart';
 import 'overmark_step.dart';
 
 /// Marks [child] as a tour target that steps can name by [id] instead of
@@ -30,6 +34,7 @@ class OvermarkAnchor extends StatefulWidget {
     required this.id,
     required this.child,
     this.completesAction = true,
+    this.marksUsed = false,
     super.key,
   });
 
@@ -38,6 +43,11 @@ class OvermarkAnchor extends StatefulWidget {
 
   /// Whether a tap on [child] completes an action step aimed at this anchor.
   final bool completesAction;
+
+  /// Whether a tap on [child] records that the user has used this feature,
+  /// under [id], in the [OvermarkScope]'s storage. Tours then leave out steps
+  /// with a matching [OvermarkStep.skipIfUsed]. Defaults to false.
+  final bool marksUsed;
 
   /// The widget to highlight.
   final Widget child;
@@ -86,6 +96,7 @@ class _OvermarkAnchorState extends State<OvermarkAnchor> {
     if (start == null || (event.position - start).distance > kTouchSlop) {
       return;
     }
+    if (widget.marksUsed) unawaited(overmarkMarkUsed(context, widget.id));
     if (widget.completesAction) {
       OvermarkAnchorRegistry.instance._notifyTap(widget.id);
     }

@@ -5,9 +5,12 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class SearchField extends StatelessWidget {
-  const SearchField({super.key, required this.dark});
+  const SearchField({super.key, required this.dark, this.controller});
 
   final bool dark;
+
+  /// Lets the 0.6 input-step demo watch what the user types.
+  final TextEditingController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +39,7 @@ class SearchField extends StatelessWidget {
                   ],
           ),
           child: TextField(
+            controller: controller,
             style: TextStyle(
               fontSize: 15,
               letterSpacing: -0.1,

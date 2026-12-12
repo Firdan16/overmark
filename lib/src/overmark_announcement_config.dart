@@ -60,4 +60,37 @@ class OvermarkAnnouncementConfig {
 
   /// Whether the root navigator is used.
   final bool useRootNavigator;
+
+  /// Returns a copy with the given fields replaced.
+  OvermarkAnnouncementConfig copyWith({
+    bool? dismissible,
+    bool? showCloseButton,
+    bool? showDragHandle,
+    bool? showItemDividers,
+    double? maxHeightFactor,
+    Duration? animationDuration,
+    Curve? animationCurve,
+    Color? backgroundColor,
+    double? radius,
+    EdgeInsets? padding,
+    double? elevation,
+    String? closeLabel,
+    bool? useRootNavigator,
+  }) {
+    return OvermarkAnnouncementConfig(
+      dismissible: dismissible ?? this.dismissible,
+      showCloseButton: showCloseButton ?? this.showCloseButton,
+      showDragHandle: showDragHandle ?? this.showDragHandle,
+      showItemDividers: showItemDividers ?? this.showItemDividers,
+      maxHeightFactor: maxHeightFactor ?? this.maxHeightFactor,
+      animationDuration: animationDuration ?? this.animationDuration,
+      animationCurve: animationCurve ?? this.animationCurve,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
+      radius: radius ?? this.radius,
+      padding: padding ?? this.padding,
+      elevation: elevation ?? this.elevation,
+      closeLabel: closeLabel ?? this.closeLabel,
+      useRootNavigator: useRootNavigator ?? this.useRootNavigator,
+    );
+  }
 }

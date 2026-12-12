@@ -1,3 +1,60 @@
+## 0.6.0
+
+Pintar: tours that skip what the user knows and teach by doing. Tours written
+for 0.5 keep working; see the source notes at the end.
+
+- **Conditional steps.** `OvermarkStep.visibleIf` (sync or async) decides
+  whether a step is part of the run, once, when the tour starts. A condition
+  that throws hides its step and is reported through
+  `FlutterError.reportError`.
+- **Usage signals.** `Overmark.markUsed`, `hasUsed`, and `forgetUsed` record
+  which features the user has tried, under `used:<featureId>` in the scope's
+  storage. `OvermarkStep.skipIfUsed` leaves a step out once its feature is
+  used, and `OvermarkAnchor(marksUsed: true)` records a use when the anchor is
+  tapped (not dragged). When every step is hidden the tour returns
+  `notShown` and `showOnce` does not record it.
+- **Input steps.** `OvermarkStepGate.input` with `inputController` (required)
+  and an optional `inputComplete` test waits until the user types in the real
+  field. Next appears once the text passes; the field takes taps through the
+  spotlight for the whole step, the scrim does not advance it, and the
+  keyboard closes when the tour moves on. Completing it fires
+  `actionCompleted`, so `markOn: onAction` works.
+- **Steps on another page.** `OvermarkStep.navigate` opens the step's page.
+  The tour closes, runs the hook, waits for the anchor and for the page
+  transition to settle, and continues on the new page. Back is hidden there
+  (`OvermarkStepDetails.canGoBack` is false) and `controller.previous()` does
+  nothing. If the anchor never appears the tour ends `completed`; a hook that
+  throws skips its step.
+- **Tap hint.** `OvermarkTheme.tapHint` draws a hand tapping the spotlight on
+  action steps (`tapHintColor`, `tapHintSize`, `OvermarkKeys.tapHint`). It
+  holds still when animations are disabled and is hidden from screen readers.
+- **What's New.** `Overmark.showWhatsNew` takes the app's `currentVersion`
+  and a list of `OvermarkRelease`s (version, items, optional title, message,
+  and tour). A fresh install sees nothing unless `showOnFirstRun`; after an
+  update every unseen release up to the current version is shown in one sheet,
+  newest first, and "Show me" runs their tours. Returns an
+  `OvermarkWhatsNewResult`. Versions compare like semver; build metadata and a
+  leading `v` are ignored. Seen releases live under `whatsnew:<version>`.
+- `OvermarkLabels` gains `whatsNewTitle`, `whatsNewEyebrow`, and
+  `whatsNewTour`. `OvermarkAnnouncementConfig` gains `copyWith`.
+- Fixed: the announcement sheet's button was announced twice by screen
+  readers (a `Semantics` wrapper around a `FilledButton`).
+- Fixed: an announcement with an empty `message` no longer leaves a blank gap.
+- Example: the lab's "New in 0.6" section has Type to go, Skip if used, Next
+  page, Tap hint, and What's new demos, and Still calls `showWhatsNew` at
+  launch. Tapping search, a schedule block, or Start session records a use;
+  You → Data → Reset forgets them.
+
+Source notes:
+
+- `OvermarkStepGate` has a new value, `input`. A `switch` over it without a
+  default now needs an `input` case.
+- With `visibleIf` or `skipIfUsed`, indexes and counts in events, the card,
+  and `OvermarkStepDetails` refer to the visible steps, not to the list you
+  passed. Use step `id`s to compare runs.
+- Tours with a `navigate` step or `tapHint` need frames to be pumped in
+  widget tests; see "Testing your tours" in the README.
+
 ## 0.5.0
 
 Bantuan menetap: help that stays after day one. Nothing in 0.4 changes.

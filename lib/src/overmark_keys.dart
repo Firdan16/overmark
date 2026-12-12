@@ -21,4 +21,7 @@ abstract final class OvermarkKeys {
 
   /// The skip button, on the card or on the scrim while a step loads.
   static const Key skip = ValueKey<String>('overmark.skip');
+
+  /// The hand shown on an action step when `OvermarkTheme.tapHint` is on.
+  static const Key tapHint = ValueKey<String>('overmark.tapHint');
 }

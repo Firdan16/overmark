@@ -17,6 +17,9 @@ class OvermarkLabels {
     this.checklistProgress = '{done} of {total} done',
     this.launcherTitle = 'Guides',
     this.seen = 'Seen',
+    this.whatsNewTitle = "What's new",
+    this.whatsNewEyebrow = 'Version {version}',
+    this.whatsNewTour = 'Show me',
   });
 
   /// Label of the advance button on every step but the last.
@@ -54,6 +57,22 @@ class OvermarkLabels {
   /// Badge on a launcher entry whose tour has been seen.
   final String seen;
 
+  /// Headline of the `Overmark.showWhatsNew` sheet when the release has no
+  /// title of its own.
+  final String whatsNewTitle;
+
+  /// Small line above the What's New headline; `{version}` is replaced with
+  /// the newest version shown.
+  final String whatsNewEyebrow;
+
+  /// Label of the What's New button when a release comes with a tour; the
+  /// tour starts when it is pressed.
+  final String whatsNewTour;
+
+  /// Resolves [whatsNewEyebrow] for [version].
+  String whatsNewVersion(String version) =>
+      whatsNewEyebrow.replaceAll('{version}', version);
+
   /// Resolves [beacon] for a beacon titled [title].
   String beaconLabel(String title) => beacon.replaceAll('{title}', title);
 
@@ -83,6 +102,9 @@ class OvermarkLabels {
     String? checklistProgress,
     String? launcherTitle,
     String? seen,
+    String? whatsNewTitle,
+    String? whatsNewEyebrow,
+    String? whatsNewTour,
   }) {
     return OvermarkLabels(
       next: next ?? this.next,
@@ -95,6 +117,9 @@ class OvermarkLabels {
       checklistProgress: checklistProgress ?? this.checklistProgress,
       launcherTitle: launcherTitle ?? this.launcherTitle,
       seen: seen ?? this.seen,
+      whatsNewTitle: whatsNewTitle ?? this.whatsNewTitle,
+      whatsNewEyebrow: whatsNewEyebrow ?? this.whatsNewEyebrow,
+      whatsNewTour: whatsNewTour ?? this.whatsNewTour,
     );
   }
 }
@@ -162,6 +187,9 @@ class OvermarkTheme {
     this.showLeaderLine = true,
     this.leaderLineColor,
     this.leaderLineWidth = 1.5,
+    this.tapHint = false,
+    this.tapHintColor,
+    this.tapHintSize = 36,
   });
 
   /// Colour of the dimmed area outside the spotlight.
@@ -279,6 +307,21 @@ class OvermarkTheme {
   /// Thickness of the leader line.
   final double leaderLineWidth;
 
+  /// Whether an action step shows a hand tapping the hole, so it is clear
+  /// that the real control should be pressed. Off by default.
+  ///
+  /// The hand taps on a loop until the step is done and holds still when the
+  /// system asks for reduced motion. While it loops `pumpAndSettle` cannot
+  /// settle, so widget tests that turn it on should disable animations.
+  final bool tapHint;
+
+  /// Colour of the [tapHint] hand. Defaults to white, like the spotlight
+  /// ring.
+  final Color? tapHintColor;
+
+  /// Size of the [tapHint] hand.
+  final double tapHintSize;
+
   /// Returns a copy with the given fields replaced.
   OvermarkTheme copyWith({
     Color? scrimColor,
@@ -317,6 +360,9 @@ class OvermarkTheme {
     bool? showLeaderLine,
     Color? leaderLineColor,
     double? leaderLineWidth,
+    bool? tapHint,
+    Color? tapHintColor,
+    double? tapHintSize,
   }) {
     return OvermarkTheme(
       scrimColor: scrimColor ?? this.scrimColor,
@@ -358,6 +404,9 @@ class OvermarkTheme {
       showLeaderLine: showLeaderLine ?? this.showLeaderLine,
       leaderLineColor: leaderLineColor ?? this.leaderLineColor,
       leaderLineWidth: leaderLineWidth ?? this.leaderLineWidth,
+      tapHint: tapHint ?? this.tapHint,
+      tapHintColor: tapHintColor ?? this.tapHintColor,
+      tapHintSize: tapHintSize ?? this.tapHintSize,
     );
   }
 
@@ -417,6 +466,7 @@ class OvermarkTheme {
       indicatorColor: indicatorColor ?? colors.outlineVariant,
       indicatorActiveColor: indicatorActiveColor ?? colors.primary,
       leaderLineColor: leaderLineColor ?? border,
+      tapHintColor: tapHintColor ?? Colors.white,
     );
   }
 }

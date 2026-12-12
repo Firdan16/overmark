@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import 'overmark_anchor.dart';
@@ -20,9 +22,22 @@ enum OvermarkStepGate {
   /// Wait until the host calls [OvermarkController.completeAction].
   ///
   /// The spotlight hole passes taps through to the real target widget. Wire
-  /// `completeAction` into that widget's `onPressed` / `onTap`.
+  /// `completeAction` into that widget's `onPressed` / `onTap`, or point the
+  /// step at an [OvermarkAnchor], whose tap completes it by itself.
   action,
+
+  /// Wait until the user has typed into the highlighted text field.
+  ///
+  /// Like [action], the hole passes taps through so the field can be focused.
+  /// The step watches [OvermarkStep.inputController]; once
+  /// [OvermarkStep.inputComplete] accepts the text (by default, anything but
+  /// blanks), the Next button appears. The keyboard is closed when the tour
+  /// moves on.
+  input,
 }
+
+/// Decides whether a step belongs in the tour, see [OvermarkStep.visibleIf].
+typedef OvermarkStepCondition = FutureOr<bool> Function(BuildContext context);
 
 /// Called before a step is shown so the host can scroll a list or load data.
 typedef OvermarkStepPrepare = Future<void> Function(BuildContext context);
@@ -43,6 +58,7 @@ class OvermarkStepDetails {
     required this.previous,
     required this.skip,
     required this.completeAction,
+    this.canGoBack = true,
   });
 
   /// The step currently being displayed.
@@ -78,6 +94,10 @@ class OvermarkStepDetails {
   ///
   /// No-op when the current step is not awaiting an action.
   final VoidCallback completeAction;
+
+  /// Whether [previous] can go back from this step. False on the first step
+  /// and on a step that opened another page with [OvermarkStep.navigate].
+  final bool canGoBack;
 
   /// Whether [step] is the last one in the tour.
   bool get isLast => index == stepCount - 1;
@@ -171,6 +191,11 @@ class OvermarkStep {
     this.prepare,
     this.readinessTimeout,
     this.secondaryFocus = const <OvermarkFocus>[],
+    this.visibleIf,
+    this.skipIfUsed,
+    this.inputController,
+    this.inputComplete,
+    this.navigate,
   })  : assert(
           title != null || message != null || cardBuilder != null,
           'Provide a title, a message, or a cardBuilder.',
@@ -178,6 +203,10 @@ class OvermarkStep {
         assert(
           (anchorKey == null) != (anchorId == null),
           'Pass exactly one of anchorKey or anchorId.',
+        ),
+        assert(
+          gate != OvermarkStepGate.input || inputController != null,
+          'An input step needs the inputController of its text field.',
         );
 
   /// Key attached to the widget this step highlights, when it is not wrapped
@@ -230,6 +259,60 @@ class OvermarkStep {
 
   /// Additional dimmed holes for context (best-effort; missing anchors ignored).
   final List<OvermarkFocus> secondaryFocus;
+
+  /// Leaves the step out of the tour when this returns false.
+  ///
+  /// Checked once, when the tour starts, for every step; the tour then runs
+  /// over the steps that remain, so progress reads "Step 1 of 3" rather than
+  /// counting the hidden ones. A tour whose steps are all hidden returns
+  /// `notShown` (and `showOnce` does not mark it).
+  ///
+  /// ```dart
+  /// OvermarkStep(
+  ///   anchorId: 'export',
+  ///   title: 'Export',
+  ///   visibleIf: (context) => Plan.of(context).isPro,
+  /// )
+  /// ```
+  final OvermarkStepCondition? visibleIf;
+
+  /// Leaves the step out of the tour when the user has already used the
+  /// feature with this id, as recorded by `Overmark.markUsed` or an
+  /// [OvermarkAnchor] with `marksUsed: true`.
+  ///
+  /// Checked once, when the tour starts, like [visibleIf].
+  final String? skipIfUsed;
+
+  /// The controller of the text field an [OvermarkStepGate.input] step waits
+  /// on. Required for input steps, ignored otherwise.
+  final TextEditingController? inputController;
+
+  /// Whether the text typed so far completes an [OvermarkStepGate.input]
+  /// step. Defaults to any text that is not only whitespace.
+  final bool Function(String text)? inputComplete;
+
+  /// Opens the page this step's anchor lives on, for a tour that continues
+  /// on another screen.
+  ///
+  /// The tour steps off the screen while this runs, so it can push a route
+  /// (or call your router); then the step waits for its anchor on the new
+  /// page and the tour comes back on top of it. Back is not offered on this
+  /// step, because the earlier steps are on the page underneath.
+  ///
+  /// ```dart
+  /// OvermarkStep(
+  ///   anchorId: 'export',
+  ///   title: 'Export your week',
+  ///   navigate: (context) async {
+  ///     unawaited(Navigator.of(context).push(ReportsPage.route()));
+  ///   },
+  /// )
+  /// ```
+  ///
+  /// Do not await a pushed route's result here: it completes only when that
+  /// page closes. The context is the one the tour was started with while it
+  /// is mounted, and otherwise one under the same navigator.
+  final OvermarkStepPrepare? navigate;
 
   /// Resolves the anchor's current bounds, or null when it is not laid out.
   ///

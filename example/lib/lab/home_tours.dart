@@ -1,11 +1,15 @@
+import 'dart:async';
+
 // Until Overmark 1.0 adopts material_ui (lib/src/flutter_material.dart).
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:overmark/overmark.dart';
 import 'package:overmark_prefs/overmark_prefs.dart';
 
+import '../demos/lazy_list_demo.dart';
 import '../shell/glass_nav_bar.dart';
 import 'event_log_sheet.dart';
+import 'whats_new_demo.dart';
 
 /// All home-shell Overmark.show / showOnce runners.
 class HomeTourDemos {
@@ -19,6 +23,7 @@ class HomeTourDemos {
     required this.youKey,
     required this.focusScroll,
     required this.onOutcome,
+    required this.searchText,
     this.onHomeTourCompleted,
   });
 
@@ -38,6 +43,9 @@ class HomeTourDemos {
   /// already unmounted the search field, so steps scroll back up first.
   final ScrollController focusScroll;
   final ValueChanged<OvermarkOutcome> onOutcome;
+
+  /// The search field's text, for the 0.6 input-step demo.
+  final TextEditingController searchText;
 
   /// Runs when the Focus tour finishes, however it was started, so the
   /// checklist's "Take the quick tour" ticks itself.
@@ -596,5 +604,159 @@ class HomeTourDemos {
         margin: GlassNavMetrics.snackBarMargin(context),
       ),
     );
+  }
+
+  void _note(BuildContext context, String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(seconds: 4),
+        margin: GlassNavMetrics.snackBarMargin(context),
+      ),
+    );
+  }
+
+  /// 0.6: an input step. The tour waits until two characters are typed in
+  /// the real search field, then offers Next; the keyboard closes when it
+  /// moves on.
+  Future<void> demoInput(BuildContext context) async {
+    searchText.clear();
+    onOutcome(
+      await Overmark.show(
+        context,
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: searchKey,
+            id: 'type',
+            prepare: _revealTop,
+            title: 'Type to search',
+            message: 'Type at least two letters. Next appears when you have.',
+            gate: OvermarkStepGate.input,
+            inputController: searchText,
+            inputComplete: (String text) => text.trim().length >= 2,
+          ),
+          OvermarkStep(
+            anchorKey: scheduleKey,
+            id: 'after',
+            title: 'Nicely done',
+            message: 'Input steps teach by typing, like action steps teach '
+                'by tapping.',
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 0.6: steps for features the user already used are left out. Tapping
+  /// the search field, a schedule block, or Start session records the use.
+  Future<void> demoSkipIfUsed(BuildContext context) async {
+    final OvermarkOutcome outcome = await Overmark.show(
+      context,
+      steps: <OvermarkStep>[
+        OvermarkStep(
+          anchorKey: searchKey,
+          prepare: _revealTop,
+          skipIfUsed: 'search',
+          title: 'Search',
+          message: 'Shown because you have not searched yet. Tap the field '
+              'once and this step is skipped next time.',
+        ),
+        OvermarkStep(
+          anchorKey: scheduleKey,
+          skipIfUsed: 'schedule',
+          title: 'Schedule',
+          message: 'Tap a block to load it; then this step is skipped.',
+        ),
+        OvermarkStep(
+          anchorKey: startKey,
+          skipIfUsed: 'start_session',
+          title: 'Start session',
+          message: 'Gone from this tour once you have started a session.',
+        ),
+      ],
+    );
+    onOutcome(outcome);
+    if (outcome == OvermarkOutcome.notShown && context.mounted) {
+      _note(
+        context,
+        'Nothing to teach: you have used all three. Reset from You → Data.',
+      );
+    }
+  }
+
+  /// 0.6: the second step opens the Sessions page, and the tour follows.
+  Future<void> demoNextPage(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: logKey,
+            title: 'Your sessions',
+            message: 'Next, the tour opens the Sessions page and carries on '
+                'there.',
+          ),
+          OvermarkStep(
+            anchorId: 'find_deep_focus',
+            title: 'Find deep focus',
+            message: 'Same tour, new page. Back is gone here: the first step '
+                'is on the page underneath.',
+            navigate: (BuildContext context) async {
+              unawaited(
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LazyListDemoPage(),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 0.6: an action step with a hand tapping the hole.
+  Future<void> demoTapHint(BuildContext context) async {
+    onOutcome(
+      await Overmark.show(
+        context,
+        controller: controller,
+        theme: const OvermarkTheme(tapHint: true),
+        steps: <OvermarkStep>[
+          OvermarkStep(
+            anchorKey: startKey,
+            prepare: _revealTop,
+            title: 'Press Start session',
+            message: 'The hand shows where to tap. It holds still when the '
+                'system asks for less motion.',
+            gate: OvermarkStepGate.action,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 0.6: What's New as if the app had just updated from 1.2 to
+  /// [stillVersion]. Forgets which releases were seen, then shows them.
+  Future<void> demoWhatsNew(BuildContext context) async {
+    await storage.markShown('whatsnew:started');
+    final List<OvermarkRelease> releases =
+        stillReleases(scheduleKey, reveal: _revealTop);
+    for (final OvermarkRelease release in releases) {
+      if (release.version != '1.2.0') {
+        await storage.reset('whatsnew:${release.version}');
+      }
+    }
+    if (!context.mounted) return;
+    _note(
+        context, 'Pretending Still just updated from 1.2.0 to $stillVersion.');
+    final OvermarkWhatsNewResult result = await Overmark.showWhatsNew(
+      context,
+      currentVersion: stillVersion,
+      releases: releases,
+    );
+    final OvermarkOutcome? tour = result.tour;
+    if (tour != null) onOutcome(tour);
   }
 }
